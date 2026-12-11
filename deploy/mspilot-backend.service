@@ -1,0 +1,17 @@
+[Unit]
+Description=MSPilot0001 KRX Quant Server (PoC B0.1)
+After=network.target
+
+[Service]
+Type=simple
+User=mspilot
+WorkingDirectory=/opt/MSPilot0001/backend
+Environment=MSP_DATA_DIR=/var/lib/mspilot
+ExecStart=/opt/MSPilot0001/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

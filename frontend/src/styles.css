@@ -1,0 +1,45 @@
+/* MSPilot dashboard — high-density, desktop-first, no hero area. */
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; height: 100%; }
+body { font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; font-size: 13px; color: #1a1d21; background: #f4f5f6; }
+a { color: #0b5fff; text-decoration: none; }
+button { font: inherit; cursor: pointer; border: 1px solid #c9ced4; background: #fff; border-radius: 4px; padding: 4px 10px; }
+button.primary { background: #0b5fff; color: #fff; border-color: #0b5fff; }
+button:disabled { opacity: .5; cursor: default; }
+input, select { font: inherit; padding: 4px 6px; border: 1px solid #c9ced4; border-radius: 4px; background: #fff; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 4px 8px; text-align: left; border-bottom: 1px solid #e3e6e9; white-space: nowrap; }
+th { background: #f0f1f3; font-weight: 600; }
+tr:hover td { background: #f8f9fa; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.up { color: #c81e1e; } .down { color: #1e6fd9; }
+.toolbar { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 10px; background: #14181d; color: #e8eaed; }
+.toolbar .logo { font-weight: 700; margin-right: 8px; letter-spacing: .02em; }
+.toolbar nav button { background: transparent; border: none; color: #c8ccd2; padding: 5px 9px; border-radius: 4px; }
+.toolbar nav button.active { background: #2a3138; color: #fff; }
+.toolbar .spacer { flex: 1; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.badge.mock { background: #f59e0b; color: #1a1d21; }
+.badge.live { background: #16a34a; color: #fff; }
+.badge.ok { background: #16a34a; color: #fff; }
+.badge.bad { background: #dc2626; color: #fff; }
+.page { padding: 10px 12px; max-width: 1400px; margin: 0 auto; }
+.grid { display: grid; gap: 10px; }
+.grid.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.grid.c2 { grid-template-columns: 1fr 1fr; }
+.card { background: #fff; border: 1px solid #e0e3e7; border-radius: 6px; padding: 10px 12px; }
+.card h3 { margin: 0 0 8px; font-size: 13px; }
+.card h3 .sub { color: #6b7280; font-weight: 400; font-size: 11px; margin-left: 6px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.muted { color: #6b7280; font-size: 12px; }
+.err { color: #dc2626; }
+canvas.chart { width: 100%; display: block; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 12.5px; }
+.kv dt { color: #6b7280; } .kv dd { margin: 0; }
+.progress { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+.progress > div { height: 100%; background: #0b5fff; }
+@media (max-width: 720px) {
+  .grid.c3, .grid.c2 { grid-template-columns: 1fr; }
+  .toolbar nav button { padding: 5px 5px; font-size: 12px; }
+  .toolbar .logo span { display: none; }
+}
