@@ -141,7 +141,7 @@ test.describe.serial("functional flows (1440x900)", () => {
     // The form pre-selects the newest stored snapshot (backtests read only fixed snapshots).
     await expect(page.getByTestId("backtest-dataset")).not.toHaveValue("");
     await page.getByTestId("backtest-run-single").click();
-    const outcome = page.getByRole("dialog").getByText(/persisted|failed|has no|error/i).first();
+    const outcome = page.getByRole("dialog").locator(".ok-box, .error-box").first();
     await expect(outcome).toBeVisible({ timeout: 90000 });
     expect(await outcome.textContent()).toMatch(/persisted/);
     await page.keyboard.press("Escape");
