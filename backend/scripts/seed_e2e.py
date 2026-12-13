@@ -52,6 +52,14 @@ def main() -> int:
         total_inserted += sum(b["rows_inserted"] for b in stats["batches"])
     print(f"Ingested: {total_inserted} new rows (dedup keeps re-runs at 0)")
 
+    # Auxiliary Mock data (index bars, investor flow, disclosures,
+    # financials) so the RC.2 chart screens have real stored inputs.
+    aux_id = f"mock-aux-{days[0].isoformat()}..{days[-1].isoformat()}"
+    aux = services.job_collect_aux(
+        "seed-aux", _NoCancel(), "mock", days[0].isoformat(), days[-1].isoformat(), aux_id
+    )
+    print(f"Aux {aux_id}: " + ", ".join(f"{k} {v.get('inserted')}" for k, v in aux["aux"].items()))
+
     # Decision time: latest available bar.
     rows = services.store.query_bars(
         "SELECT MAX(available_ts) FROM price_bars WHERE interval = '1d'"

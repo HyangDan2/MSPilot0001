@@ -248,6 +248,50 @@ def market_breadth(interval: str = "1d", provider: str | None = None):
     }
 
 
+_INDEX_NAMES = {"0001": "KOSPI", "1001": "KOSDAQ"}
+
+
+@router.get("/indices/{index_code}/series")
+def index_series(
+    index_code: str,
+    interval: str = "1d",
+    provider: str | None = None,
+    limit: int = Query(250, ge=1, le=2000),
+):
+    """Point-in-time index closes (``available_ts <= now``), latest
+    revision per bar, for one provider. Same rows as
+    GET /indices/{code}/bars, without bars not yet available."""
+    svc = _services()
+    interval = _interval(interval)
+    provider_name = _provider(svc, provider)
+    rows = svc.store.query_bars(
+        """
+        WITH ranked AS (
+            SELECT bar_start, open, high, low, close, volume, dataset_id,
+                   ROW_NUMBER() OVER (PARTITION BY bar_start ORDER BY revision DESC) AS rn
+            FROM index_bars
+            WHERE index_code = ? AND interval = ? AND provider = ? AND available_ts <= ?
+        )
+        SELECT bar_start, open, high, low, close, volume, dataset_id FROM ranked
+        WHERE rn = 1 ORDER BY bar_start DESC LIMIT ?
+        """,
+        [index_code, interval, provider_name, datetime.now(UTC), limit],
+    )
+    rows = list(reversed(rows))
+    return {
+        "index_code": index_code,
+        "name": _INDEX_NAMES.get(index_code, index_code),
+        "interval": interval,
+        "provider": provider_name,
+        "data_kind": _kind(provider_name),
+        "timestamps": [str(r[0]) for r in rows],
+        "close": [_num(r[4]) for r in rows],
+        "volume": [_num(r[5]) for r in rows],
+        "dataset_ids": sorted({r[6] for r in rows}),
+        "source": "index_bars (available_ts <= now)",
+    }
+
+
 # -- Research -------------------------------------------------------------------
 @router.get("/research/returns")
 def research_returns(
@@ -576,10 +620,10 @@ def backtest_benchmark(run_id: str):
         }
     rows = svc.store.query_bars(
         """SELECT bar_start, close FROM index_bars
-           WHERE index_code = 'KOSPI' AND provider = ?
+           WHERE index_code = '0001' AND interval = '1d' AND provider = ?
              AND bar_start >= CAST(? AS DATE) AND bar_start < CAST(? AS DATE) + INTERVAL 1 DAY
            ORDER BY bar_start""",
-        [run.get("provider") or "mock", start, end],
+        [run.get("provider") or result.get("provider") or "mock", start, end],
     )
     if len(rows) < 2:
         return {

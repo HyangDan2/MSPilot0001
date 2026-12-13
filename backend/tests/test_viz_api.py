@@ -187,3 +187,11 @@ def test_daily_counts_never_claims_completeness(client):
     assert d["completeness"] is None
     assert len(d["dates"]) <= 10
     assert all(c[2] == 1 for c in d["counts"])  # one 1d bar per instrument/day
+
+
+def test_index_series_point_in_time(client):
+    s = client.get("/api/v1/indices/0001/series").json()
+    assert s["name"] == "KOSPI"
+    assert len(s["timestamps"]) == len(s["close"])
+    # No aux collected in this fixture: empty, never fabricated.
+    assert s["close"] == [] or all(v is None or v > 0 for v in s["close"])
