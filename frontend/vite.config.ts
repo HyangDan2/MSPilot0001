@@ -12,5 +12,11 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // One shared chart-engine chunk (bundled, no CDN), cached across screens.
+        manualChunks: (id) => (id.includes("node_modules/echarts") || id.includes("node_modules/zrender") ? "echarts" : undefined),
+      },
+    },
   },
 });

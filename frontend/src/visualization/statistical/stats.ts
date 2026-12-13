@@ -60,14 +60,14 @@ export function boxplotOption(rows: { name: string; min: number; q1: number; med
 /** Correlation heatmap with the coefficient printed in each cell. */
 export function correlationOption(ids: string[], names: string[], matrix: (number | null)[][]) {
   const data: any[] = [];
-  matrix.forEach((row, i) => row.forEach((v, j) => data.push([j, i, v === null ? "-" : Number(v.toFixed(2))])));
+  matrix.forEach((row, i) => row.forEach((v, j) => data.push([j, i, v === null ? "-" : v])));
   return {
-    tooltip: { formatter: (p: any) => `${names[p.value[1]]} × ${names[p.value[0]]}<br/>r = ${p.value[2]}` },
+    tooltip: { formatter: (p: any) => `${names[p.value[1]]} × ${names[p.value[0]]}<br/>r = ${p.value[2] === "-" ? "—" : Number(p.value[2]).toFixed(3)}` },
     grid: { left: 90, right: 70, top: 10, bottom: 70 },
     xAxis: { type: "category", data: names, axisLabel: { rotate: 40, fontSize: 10 }, splitArea: { show: true } },
     yAxis: { type: "category", data: names, axisLabel: { fontSize: 10 }, splitArea: { show: true } },
     visualMap: { min: -1, max: 1, calculable: true, orient: "vertical", right: 4, top: "middle", itemHeight: 120, inRange: { color: ["#1e6fd9", "#f8fafc", "#c81e1e"] }, text: ["+1", "−1"], textStyle: { fontSize: 10 } },
-    series: [{ type: "heatmap", data, label: { show: ids.length <= 12, fontSize: 9 }, emphasis: { itemStyle: { borderColor: "#111", borderWidth: 1 } } }],
+    series: [{ type: "heatmap", data, label: { show: ids.length <= 12, fontSize: 9, formatter: (p: any) => (p.value[2] === "-" ? "" : Number(p.value[2]).toFixed(2)) }, emphasis: { itemStyle: { borderColor: "#111", borderWidth: 1 } } }],
   };
 }
 

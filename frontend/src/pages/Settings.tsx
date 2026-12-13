@@ -4,6 +4,8 @@ import { useApp } from "../context";
 import { useLoad } from "../hooks";
 import { errText, fmtTs } from "../format";
 import { Card, Empty, ErrorBox, KindBadge, Kv, Loading, StateBadge } from "../components/ui";
+import { Seg, useConvention } from "../components/viz";
+import { setConvention, upDown } from "../visualization/core/theme";
 
 const MOCK_SCENARIOS = [
   "normal", "bull", "bear", "sideways", "high_volatility", "gap",
@@ -18,6 +20,7 @@ const MOCK_SCENARIOS = [
  *  submit and nothing secret is kept in browser storage. */
 export function SettingsPage() {
   const { settings, refreshSettings, logout } = useApp();
+  const convention = useConvention();
   const local = useLoad(() => api.settings());
   const data = local.data ?? settings;
 
@@ -99,8 +102,8 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="page">
-      <div className="row" style={{ marginBottom: 10 }}>
+    <div className="page stack" data-testid="page-settings">
+      <div className="wsbar" data-testid="workspace-bar">
         <strong style={{ fontSize: 15 }}>Settings</strong>
         <KindBadge kind={data.data_kind} provider={data.active_provider} />
         <span className="badge gray">v{data.version}</span>
@@ -115,7 +118,7 @@ export function SettingsPage() {
       <ErrorBox error={err} />
       {msg && <div className="ok-box">{msg}</div>}
 
-      <div className="grid c3">
+      <div className="grid c2">
         <Card title="Active provider" sub="Mock / Live switch">
           <div className="row">
             <select value={activeSel} onChange={(e) => setActiveSel(e.target.value)}>
@@ -212,7 +215,29 @@ export function SettingsPage() {
         </Card>
       </div>
 
-      <div className="grid c2" style={{ marginTop: 10 }}>
+      <Card title="Display" sub="this browser only">
+        <div className="row">
+          <span className="muted">Up / down colours</span>
+          <Seg
+            label="up and down colour convention"
+            value={convention}
+            onChange={(c) => setConvention(c)}
+            options={[
+              { value: "kr", label: "Korean (up red)" },
+              { value: "intl", label: "International (up green)" },
+            ]}
+          />
+          <span className="badge" style={{ background: upDown(convention).up, color: "#fff" }}>▲ up</span>
+          <span className="badge" style={{ background: upDown(convention).down, color: "#fff" }}>▼ down</span>
+        </div>
+        <p className="muted">Theme: HD²LAB light. Applies to every chart immediately; stored in this browser only (not a secret).</p>
+      </Card>
+
+      <Card title="Capability matrix" sub="as reported by each provider">
+        <CapabilityMatrix providers={data.providers} />
+      </Card>
+
+      <div className="stack" data-testid="provider-accordion">
         {data.providers.map((p) => (
           <ProviderCard
             key={p.provider}
@@ -223,7 +248,7 @@ export function SettingsPage() {
         ))}
       </div>
 
-      <Card title="Security" style={{ marginTop: 10 }}>
+      <Card title="Security">
         <p className="muted" style={{ margin: 0 }}>
           Provider credentials are stored server-side in encrypted storage
           (credential source shown per provider: vault / env / none) and are
@@ -321,15 +346,18 @@ function ProviderCard({
   const rateValue = rateDraft ?? (p.rate_limit_rps === null ? "" : String(p.rate_limit_rps));
 
   return (
-    <Card
-      title={`${p.provider}${isActive ? " ● active" : ""}`}
-      right={
-        <span className="row">
+    <details className="diag provider-acc" open={isActive} data-testid={`provider-${p.provider}`}>
+      <summary>
+        <span className="row" style={{ display: "inline-flex" }}>
+          <strong>{p.provider}</strong>
+          {isActive && <span className="badge blue">active</span>}
           <KindBadge kind={p.data_kind} />
           <StateBadge state={p.health?.state} />
+          <span className="muted">
+            {p.enabled ? "enabled" : "disabled"} · {p.configured ? "configured" : "not configured"} · {p.live_verified ? "live verified" : "UNVERIFIED"} · credentials {p.credential_source}
+          </span>
         </span>
-      }
-    >
+      </summary>
       <Kv
         items={[
           ["Enabled", p.enabled ? "yes" : "no"],
@@ -472,7 +500,7 @@ function ProviderCard({
         </p>
       )}
 
-      <h3 style={{ marginTop: 12 }}>Capabilities</h3>
+      <h3 style={{ marginTop: 12 }}>Capabilities ({p.capabilities.filter((c) => c.supported).length}/{p.capabilities.length} supported)</h3>
       {p.capabilities.length === 0 ? (
         <Empty text="No capability matrix reported." />
       ) : (
@@ -497,6 +525,41 @@ function ProviderCard({
 
       {msg && <div className="ok-box">{msg}</div>}
       <ErrorBox error={err} />
-    </Card>
+    </details>
+  );
+}
+
+function CapabilityMatrix({ providers }: { providers: ProviderSettings[] }) {
+  const caps = [...new Set(providers.flatMap((p) => p.capabilities.map((c) => c.capability)))];
+  if (!caps.length) return <Empty text="No capability matrix reported." />;
+  return (
+    <div className="table-wrap" style={{ maxHeight: 320 }}>
+      <table data-testid="capability-matrix">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            {providers.map((p) => (
+              <th key={p.provider}>{p.provider}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {caps.map((cap) => (
+            <tr key={cap}>
+              <td>{cap}</td>
+              {providers.map((p) => {
+                const c = p.capabilities.find((x) => x.capability === cap);
+                return (
+                  <td key={p.provider} title={c?.notes ?? "not reported"}>
+                    {c ? (c.supported ? `✓${Array.isArray(c.intervals) && c.intervals.length ? ` ${c.intervals.join(",")}` : ""}` : "✗") : "·"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted">✓ supported (intervals) · ✗ unsupported · · not reported</p>
+    </div>
   );
 }

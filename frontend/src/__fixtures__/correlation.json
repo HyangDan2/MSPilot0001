@@ -1,0 +1,1 @@
+{"provider":"mock","data_kind":"mock","interval":"1d","instrument_ids":["005930","000660","035420"],"matrix":[[1.0,-0.0959,-0.2221],[-0.0959,1.0,0.0936],[-0.2221,0.0936,1.0]],"observations":73,"note":"log-return Pearson correlation; correlation is not profitability"}

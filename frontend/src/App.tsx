@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getQueryScope, setQueryScope } from "./state/query";
 import { parseHash, useWorkspaceState, WorkspaceProvider } from "./state/workspace";
 import { api, type Settings } from "./api";
@@ -6,17 +6,18 @@ import { AppContext } from "./context";
 import { errText } from "./format";
 import { KindBadge } from "./components/ui";
 import { Login } from "./pages/Login";
-import { Overview } from "./pages/Overview";
-import { Market } from "./pages/Market";
-import { Screener } from "./pages/Screener";
-import { StrategyPage } from "./pages/Strategy";
-import { Research } from "./pages/Research";
-import { AlphaPage } from "./pages/Alpha";
-import { BacktestPage } from "./pages/Backtest";
-import { PaperPage } from "./pages/Paper";
-import { DataManager } from "./pages/DataManager";
-import { JobManager } from "./pages/JobManager";
-import { SettingsPage } from "./pages/Settings";
+// Pages are code-split: the chart engine and each screen load on demand.
+const Overview = lazy(() => import("./pages/Overview").then((m) => ({ default: m.Overview })));
+const Market = lazy(() => import("./pages/Market").then((m) => ({ default: m.Market })));
+const Screener = lazy(() => import("./pages/Screener").then((m) => ({ default: m.Screener })));
+const StrategyPage = lazy(() => import("./pages/Strategy").then((m) => ({ default: m.StrategyPage })));
+const Research = lazy(() => import("./pages/Research").then((m) => ({ default: m.Research })));
+const AlphaPage = lazy(() => import("./pages/Alpha").then((m) => ({ default: m.AlphaPage })));
+const BacktestPage = lazy(() => import("./pages/Backtest").then((m) => ({ default: m.BacktestPage })));
+const PaperPage = lazy(() => import("./pages/Paper").then((m) => ({ default: m.PaperPage })));
+const DataManager = lazy(() => import("./pages/DataManager").then((m) => ({ default: m.DataManager })));
+const JobManager = lazy(() => import("./pages/JobManager").then((m) => ({ default: m.JobManager })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 
 const PAGES = [
   "overview", "market", "screener", "strategy", "research", "alpha",
@@ -298,6 +299,7 @@ export default function App() {
       {lastEvent && <div className="sse-strip">SSE: {lastEvent}</div>}
 
       {!settings && <div className="page muted">Loading settings…</div>}
+      <Suspense fallback={<div className="page muted">Loading…</div>}>
       {settings && page === "overview" && <Overview />}
       {settings && page === "market" && <Market />}
       {settings && page === "screener" && <Screener />}
@@ -309,6 +311,7 @@ export default function App() {
       {settings && page === "data" && <DataManager />}
       {settings && page === "jobs" && <JobManager />}
       {settings && page === "settings" && <SettingsPage />}
+      </Suspense>
       </WorkspaceProvider>
     </AppContext.Provider>
   );
