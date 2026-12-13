@@ -162,6 +162,20 @@ def test_backtest_analytics_reproduces_stored_metrics(client):
     assert bench["values"][0] == pytest.approx(run["result"]["initial_capital"])
 
 
+def test_backtest_prices_cover_trades(client):
+    run = client.get(f"/api/v1/backtests/{client.run_id}").json()
+    p = client.get(f"/api/v1/backtests/{client.run_id}/prices").json()
+    assert p["available"] is True
+    assert len(p["close"]) == len(p["timestamps"]) > 0
+    assert len(p["trades"]) == len(
+        [t for t in run["trades"] if t["instrument_id"] == p["instrument_id"]]
+    )
+    days = {t[:10] for t in p["timestamps"]}
+    for t in p["trades"]:
+        assert t["entry_ts"][:10] in days
+    assert client.get("/api/v1/backtests/nope/prices").status_code == 404
+
+
 def test_backtest_analytics_404(client):
     assert client.get("/api/v1/backtests/nope/analytics").status_code == 404
 

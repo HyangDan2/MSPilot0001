@@ -335,6 +335,11 @@ export const api = {
     ),
   backtestAnalytics: (runId: string, signal?: AbortSignal) =>
     get<any>(`/api/v1/backtests/${enc(runId)}/analytics`, signal),
+  backtestPrices: (runId: string, instrumentId?: string, signal?: AbortSignal) =>
+    get<any>(
+      `/api/v1/backtests/${enc(runId)}/prices${instrumentId ? `?instrument_id=${enc(instrumentId)}` : ""}`,
+      signal,
+    ),
   backtestBenchmark: (runId: string, signal?: AbortSignal) =>
     get<any>(`/api/v1/backtests/${enc(runId)}/benchmark`, signal),
   paperAnalytics: (id: string, signal?: AbortSignal) =>

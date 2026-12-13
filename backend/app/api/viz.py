@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -653,6 +653,68 @@ def backtest_benchmark(run_id: str):
 
 
 # -- Paper ----------------------------------------------------------------------
+@router.get("/backtests/{run_id}/prices")
+def backtest_prices(
+    run_id: str,
+    instrument_id: str | None = None,
+    pad_days: int = Query(30, ge=0, le=365),
+):
+    """OHLCV of one traded instrument from the run's own fixed dataset, so
+    entry/exit markers can be drawn on the exact bars the engine used. The
+    window is the run's equity window padded by ``pad_days`` on the left."""
+    svc = _services()
+    run = svc.get_backtest_run(run_id)
+    if run is None:
+        raise HTTPException(404, "backtest run not found")
+    result = run.get("result") or {}
+    trades = run.get("trades") or []
+    curve = run.get("equity_curve") or []
+    traded = sorted({str(t["instrument_id"]) for t in trades if t.get("instrument_id")})
+    target = instrument_id or result.get("instrument_id") or (traded[0] if traded else None)
+    if not target:
+        return {"run_id": run_id, "available": False, "reason": "run has no instrument"}
+    if not curve:
+        return {"run_id": run_id, "available": False, "reason": "run has no equity curve"}
+    interval = result.get("interval") or (result.get("config") or {}).get("interval") or "1d"
+    start = (date.fromisoformat(str(curve[0]["ts"])[:10]) - timedelta(days=pad_days)).isoformat()
+    end = str(curve[-1]["ts"])[:10]
+    try:
+        bars = svc.data_engine.dataset_bars(
+            run["dataset_id"], target, interval, start, end
+        ).sort_values("bar_start")
+    except Exception as exc:  # noqa: BLE001 - dataset may be gone
+        return {"run_id": run_id, "available": False, "reason": str(exc)}
+    if len(bars) == 0:
+        return {"run_id": run_id, "available": False, "reason": "no dataset bars"}
+    return {
+        "run_id": run_id,
+        "available": True,
+        "instrument_id": target,
+        "instruments": traded,
+        "interval": interval,
+        "dataset_id": run["dataset_id"],
+        "data_kind": run.get("data_kind") or result.get("data_kind"),
+        "timestamps": [str(t) for t in bars["bar_start"]],
+        "open": [_num(v) for v in bars["open"]],
+        "high": [_num(v) for v in bars["high"]],
+        "low": [_num(v) for v in bars["low"]],
+        "close": [_num(v) for v in bars["close"]],
+        "volume": [_num(v) for v in bars["volume"]],
+        "trades": [
+            {
+                "entry_ts": str(t["entry_ts"]),
+                "entry_price": _num(t.get("entry_price")),
+                "exit_ts": str(t["exit_ts"]),
+                "exit_price": _num(t.get("exit_price")),
+                "return_pct": _num(t.get("return_pct")),
+                "pnl": _num(t.get("pnl")),
+            }
+            for t in trades
+            if str(t.get("instrument_id")) == target
+        ],
+    }
+
+
 @router.get("/paper/accounts/{account_id}/analytics")
 def paper_analytics(account_id: str, limit: int = Query(1000, ge=1, le=5000)):
     """Valuation history (equity / cash / invested), drawdown, exposure,

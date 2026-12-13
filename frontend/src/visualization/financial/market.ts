@@ -229,3 +229,60 @@ export function indexLineOption(series: { name: string; timestamps: string[]; cl
     dataZoom: [{ type: "inside", xAxisIndex: series.map((_, i) => i) }],
   };
 }
+
+export interface RunPrices {
+  instrument_id: string;
+  interval: string;
+  timestamps: string[];
+  open: (number | null)[];
+  high: (number | null)[];
+  low: (number | null)[];
+  close: (number | null)[];
+  trades: { entry_ts: string; entry_price: number | null; exit_ts: string; exit_price: number | null; return_pct: number | null; pnl: number | null }[];
+}
+
+/** Candles from the run's own dataset with the engine's entry / exit fills
+ * pinned at their fill price (from /backtests/{id}/prices). */
+export function tradeOverlayOption(p: RunPrices, convention?: Convention) {
+  const { up, down } = upDown(convention);
+  const x = p.timestamps.map((t) => kstBarLabel(t, p.interval));
+  const idxOf = (ts: string) => {
+    const label = kstBarLabel(ts, p.interval);
+    return x.indexOf(label);
+  };
+  const candles = x.map((_, i) =>
+    [p.open[i], p.close[i], p.low[i], p.high[i]].some((v) => v === null) ? "-" : [p.open[i], p.close[i], p.low[i], p.high[i]],
+  );
+  const pins: any[] = [];
+  for (const t of p.trades) {
+    const ei = idxOf(t.entry_ts);
+    if (ei >= 0 && t.entry_price !== null) pins.push({ name: "Entry", coord: [ei, t.entry_price], value: "B", symbol: "triangle", symbolSize: 12, itemStyle: { color: up }, label: { show: false }, trade: t });
+    const xi = idxOf(t.exit_ts);
+    if (xi >= 0 && t.exit_price !== null) pins.push({ name: "Exit", coord: [xi, t.exit_price], value: "S", symbol: "triangle", symbolRotate: 180, symbolSize: 12, itemStyle: { color: down }, label: { show: false }, trade: t });
+  }
+  return {
+    tooltip: { trigger: "axis", axisPointer: { type: "cross" } },
+    grid: { left: 64, right: 16, top: 16, bottom: 52 },
+    xAxis: { type: "category", data: x, boundaryGap: true, ...axisCommon() },
+    yAxis: { type: "value", scale: true, name: "KRW", ...axisCommon(), nameTextStyle: { fontSize: 10, color: C.muted } },
+    dataZoom: [{ type: "inside" }, { type: "slider", height: 14, bottom: 6 }],
+    series: [
+      {
+        name: p.instrument_id,
+        type: "candlestick",
+        data: candles,
+        itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down },
+        markPoint: {
+          data: pins,
+          tooltip: {
+            formatter: (m: any) => {
+              const t = m.data.trade;
+              const r = t.return_pct === null ? "—" : `${(t.return_pct * 100).toFixed(2)}%`;
+              return `${m.name} ${m.name === "Entry" ? kstDate(t.entry_ts) : kstDate(t.exit_ts)}<br/>price ${(m.name === "Entry" ? t.entry_price : t.exit_price)?.toLocaleString("ko-KR")}<br/>trade return ${r}`;
+            },
+          },
+        },
+      },
+    ],
+  };
+}
