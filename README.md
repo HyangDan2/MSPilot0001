@@ -1,4 +1,4 @@
-# MSPilot0001 — KRX Quantitative Analysis Server · R1.0 RC
+# MSPilot0001 — KRX Quantitative Analysis Server · R1.0 RC.2
 
 Server-based financial analysis platform for Korean stock market (KRX) time-series data:
 collection, storage, analysis, strategy research, and backtesting.
@@ -65,6 +65,9 @@ Dependencies are added only when a real need is proven.
 - [QA_REPORT.md](QA_REPORT.md) — Gate B report (G01–G13) + Stage 01 correction record (§10)
 - [DEVELOPMENT_STATUS.json](DEVELOPMENT_STATUS.json) — WO-MSP-0002 stage/defect status
 - [API_SPEC.md](API_SPEC.md) — REST + SSE API specification
+- [VISUALIZATION_ARCHITECTURE.md](VISUALIZATION_ARCHITECTURE.md) — RC.2 chart layer, shared selection, data fetching
+- [VISUALIZATION_CONTRACT.md](VISUALIZATION_CONTRACT.md) — every chart's endpoint, fields and units
+- [UI_REVISION_REPORT.md](UI_REVISION_REPORT.md) — WO-MSP-0003 UI01–UI09 resolution
 - [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — install, run, systemd, operations
 - [docs/GATE_A_PACKAGE.md](docs/GATE_A_PACKAGE.md) — Gate A submission package
 - [docs/REFERENCE_ANALYSIS.md](docs/REFERENCE_ANALYSIS.md) — analysis of the reference
@@ -111,7 +114,9 @@ MSP_DATA_DIR=../data .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 # Frontend (Node >= 20)
 cd frontend && npm install
 npm run build
-npm run test                   # Playwright e2e (G11; needs a non-sandboxed browser)
+npm test                       # vitest unit tests (chart values, stale responses)
+npm run test:e2e               # Playwright browser E2E against a running seeded server
+                               # (runs in CI: .github/workflows/build-beta.yml, job "browser E2E")
 ```
 
 ## Out of scope (never in this repository)

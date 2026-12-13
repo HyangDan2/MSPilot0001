@@ -576,3 +576,116 @@ R15 API configuration, R16 live integration, R17 PO UAT: **NOT RUN**
 - Pi 5 performance: **UNVERIFIED** (VM numbers only).
 - Beta push: see RELEASE_MANIFEST.json (approval-expiry BLOCKED
   history; remote beta remains B0.1 baseline until approved push).
+
+## 17. WO-MSP-0003 — R1.0 RC.2 Visual Workbench (2026-12-13)
+
+Version **1.0.0-rc.2**. Baseline `2e97bd82` (RC.1). Scope: visualization,
+UX and frontend integration. Core engines, numeric definitions, costs,
+strategy evaluation and backtest contracts unchanged; backend change is
+read-only endpoints + version. See UI_REVISION_REPORT.md,
+VISUALIZATION_ARCHITECTURE.md, VISUALIZATION_CONTRACT.md.
+
+### Evidence
+
+| Check | Where | Result |
+|---|---|---|
+| Backend regression (pytest) | GitHub Actions `backend` job, run 49108805094 (88845d3) | **464 passed**, 1 warning (9 m 44 s) |
+| Ruff check + format | same job | clean |
+| Frontend unit tests (vitest) | `frontend` job + dev VM | **16 passed** (chart values vs fixtures, NULL≠0, stale-response rejection, abort, scope identity, dedupe) |
+| Type check + build | `frontend` job + dev VM | PASS |
+| Browser E2E (Chromium, Playwright) | `browser E2E` job, run **49110109328** (21d23df) | **16 passed + 1 passed after server restart** |
+| Screenshots + E2E report | artifact `e2e-evidence` of run 49110109328 (expires 2027-03-13) | 4 viewports × 11 pages, populated Mock data |
+
+The dev VM still has no browser; G11 is closed on the CI runner (Chromium
+installed there by Playwright, seeded Mock data, no credentials, no external
+calls). The artifact could not be copied into the repository from the dev VM
+(artifact storage host blocked by the environment's network policy); the
+screenshots are in the CI artifact only.
+
+### Browser flows (work order §20)
+
+| # | Flow | Test | Checked against |
+|---|---|---|---|
+| 1 | Mock data | CI seed (111 weekdays, 506,520 rows, snapshot SHA-256) | seed log |
+| 2 | Market instrument selection | F03, F04 | candles == `/indicators/series` OHLC |
+| 3 | Interval / period change | F03b | 5m candles == API (800 bars), URL `iv=5m` |
+| 4 | Zoom / tooltip | F03b | dataZoom window kept after SSE refresh; tooltip shown for last bar |
+| 5 | Screener exploration | F02 | selection passed Screener → Market → Research, restored after reload |
+| 6 | Research analysis | F05 | histogram counts and n == `/research/returns` |
+| 7 | Alpha train + calibration | F07 | train job done; NULL probabilities never shown as 0.0 % |
+| 8 | Backtest run + charts | F08 | equity == `/backtests/{id}/analytics`; reselect reproduces |
+| 9 | Strategy / run comparison | F08 | 2-run comparison drawn |
+| 10 | Paper simulation | F09 | virtual account; order → fill; equity == analytics |
+| 11 | Restart recovery | F12 (@restart) | after server restart, backtest and paper charts equal pre-restart numbers |
+| – | Data / Jobs | F10 | heatmap cells == daily-counts; timeline bars == finished jobs; detail drawer |
+| – | Settings / gate | F11 | no charts; accordion == providers; `PUT active-provider kis` rejected |
+
+### V01–V18
+
+| Gate | Verdict | Evidence / note |
+|---|---|---|
+| V01 11 screens preserved | PASS | all 11 pages load at 4 viewports with no chart in error; existing actions kept (runs, portfolio, compare, paper ops, collection, cancel, schedules, credentials) |
+| V02 Overview | PASS | F01; sector/breadth labelled as stored sample |
+| V03 Market | PASS | F03, F03b; SMA/EMA/Bollinger overlays, RSI/MACD/ATR panels, flow, event markers (available ≤ now) |
+| V04 Screener | PASS | F02; scatter/rank/histogram/sector, selection linked |
+| V05 Strategy | PARTIAL | support scope, signal distribution, run comparison, entry/exit overlay done; parameter-sensitivity view and historical evaluation job not built (KNOWN_LIMITATIONS) |
+| V06 Research | PASS | F05; histogram, box, correlation (raw values), risk/return, regime, rolling vol, regression; CI shown in KPI |
+| V07 Alpha | PASS | F07; EV ranking, P(profit) distribution, EV vs risk, holdout, calibration, features; P(profit)/P(target) compared side by side in the table, not in a separate chart |
+| V08 Backtest | PASS | F08; same components for single and portfolio runs; no fabricated benchmark |
+| V09 Paper | PASS | F09; virtual-only badge; no real-account order path |
+| V10 Data / Jobs | PASS | F10; no completeness % without a calendar; no virtual job start time |
+| V11 Shared selection | PASS | F02 (URL hash + localStorage) |
+| V12 Mock / Live | PASS (Mock) | provenance on every frame; Live NOT RUN (no credentials, Final API Configuration Gate) |
+| V13 Chart == API | PASS | F01, F03, F03b, F05, F08, F09, F10, F12 + 12 unit tests |
+| V14 Stale response | PASS | F04 + `query-stale.test.tsx` |
+| V15 Desktop/Tablet/Mobile | PASS | 1920×1080, 1440×900, 768×1024, 390×844: no horizontal overflow, no chart errors |
+| V16 Full regression | PASS | backend 464 passed, ruff clean; frontend unit 16 passed, tsc + build; E2E 17 passed |
+| V17 Security / API-Key gate | PASS | F11 gate rejection; credentials masked; no API key requested anywhere |
+| V18 Deployment package | PASS | `deploy/bundle.sh` builds `MSPilot0001-1.0.0rc2.tar.gz` with `frontend/dist`; backend serves the built UI and reports `1.0.0-rc.2` |
+
+### Measured UI timings (CI runner, Chromium, Mock, 10 instruments)
+
+Time from hash navigation until network idle and no chart frame loading
+(cached queries count). Run 49110109328.
+
+| Page | 1920×1080 | 1440×900 | 768×1024 | 390×844 |
+|---|---:|---:|---:|---:|
+| Overview | 758 ms | 756 ms | 715 ms | 734 ms |
+| Market | 257 | 183 | 221 | 223 |
+| Screener | 281 | 256 | 275 | 224 |
+| Strategy | 102 | 96 | 95 | 100 |
+| Research | 377 | 830 | 357 | 346 |
+| Alpha | 107 | 82 | 90 | 40 |
+| Backtest | 147 | 139 | 145 | 131 |
+| Paper | 24 | 18 | 130 | 14 |
+| Data | 262 | 235 | 242 | 237 |
+| Jobs | 87 | 86 | 79 | 110 |
+| Settings | 41 | 27 | 26 | 35 |
+
+Market first chart after cold load: 332 ms (74 daily bars); 5m: 800 bars.
+**100 / 500 / 2,500 instruments: NOT RUN** (Mock universe has 10
+instruments; no larger UI dataset exists). Backend scale numbers remain those
+of §16 (VM).
+
+### Bundle (before → after)
+
+| | RC.1 baseline | RC.2 |
+|---|---|---|
+| JS | 247.08 kB (gzip 73.40), one file | entry 166.20 kB (gzip 53.91) + ECharts 740.20 kB (gzip 246.94, loaded once) + page chunks 8–18 kB |
+| CSS | 6.67 kB | 9.86 kB (gzip 2.70) |
+
+### Defects found and fixed during RC.2 QA
+
+- Backtest form defaulted to a dataset id derived from the window, which
+  matched no stored snapshot, so a first run failed. The form now lists the
+  stored snapshots and pre-selects the newest one (88845d3).
+- Overview tables overflowed at 390 px (48 px). Tables now scroll inside
+  their frame (88845d3).
+
+### NOT RUN / BLOCKED
+
+- UI timings at 100 / 500 / 2,500 instruments — NOT RUN (no data).
+- Live provider display — NOT RUN (Final API Configuration Gate; no keys).
+- Dark theme — not implemented.
+- Screenshots committed to `beta` — not done; they are in the CI artifact.
+- R15–R17 Final Gates — unchanged, NOT RUN.

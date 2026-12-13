@@ -1,90 +1,127 @@
 {
-    "baseline_beta_sha": "d5ed258f8c9c1bc3be2d5eca9492a96a2bb85bb3",
-    "beta_push": "BLOCKED (approval expiry on every stage snapshot attempt; remote beta verified unchanged at d5ed258f; local commits above are the traceable record until an approved push)",
-    "blocked": [
-        "G11 browser E2E desktop/mobile visual (VM sandbox cannot reach loopback; Chromium download policy-blocked; local closure package docs/G11_LOCAL_CLOSURE.md)",
-        "beta push (approval expiry; remote d5ed258f)"
-    ],
-    "criteria": {
-        "R01_b01_defects": "PASS",
-        "R02_provider_contract": "PASS (live UNVERIFIED)",
-        "R03_collection_storage": "PASS",
-        "R04_feature_statistical": "PASS",
-        "R05_regime": "PASS",
-        "R06_strategies": "PASS (profitability UNVERIFIED)",
-        "R07_alpha_ranking": "PASS (predictive power UNVERIFIED)",
-        "R08_pit_backtest": "PASS",
-        "R09_paper_trading": "PASS",
-        "R10_workbench": "PASS with browser verification BLOCKED (G11)",
-        "R11_mock_live_isolation": "PASS",
-        "R12_mock_e2e": "PASS",
-        "R13_stability_security": "PASS",
-        "R14_deployment_package": "PASS",
-        "R15_api_configuration": "NOT RUN (Final Gate)",
-        "R16_live_integration": "NOT RUN (Final Gate)",
-        "R17_po_uat": "NOT RUN (Final Gate)"
-    },
-    "date_kst": "2026-12-13",
-    "deliverables": [
-        "README.md",
-        "ARCHITECTURE.md",
-        "DATA_CONTRACT.md",
-        "API_SPEC.md",
-        "PROVIDER_CONTRACT.md",
-        "STRATEGY_CATALOG.md",
-        "VALIDATION_POLICY.md",
-        "ROADMAP.md",
-        "DEVELOPMENT_STATUS.json",
-        "DEPLOYMENT_GUIDE.md",
-        "API_CONFIGURATION_GUIDE.md",
-        "QA_REPORT.md",
-        "KNOWN_LIMITATIONS.md",
-        "RELEASE_MANIFEST.json",
-        "UAT_CHECKLIST.md",
-        "docs/G11_LOCAL_CLOSURE.md",
-        "deploy/ (install/update/backup/restore/healthcheck/bundle + systemd unit)"
-    ],
-    "live_verification": {
-        "predictive_power": "UNVERIFIED",
-        "profitability": "UNVERIFIED",
-        "provider_auth": "UNVERIFIED (no credentials until Final API Configuration Gate)",
-        "provider_data": "UNVERIFIED"
-    },
-    "local_commits": {
-        "baseline": "ead40ae",
-        "stage01_b01_correction": "4b267bc",
-        "stage02_b02_data_platform": "86c708c",
-        "stage03_b03_quant_research": "a2ed598",
-        "stage04_b04_alpha": "741654a",
-        "stage05_b05_backtest_paper": "ff53250",
-        "stage06_b09_workbench": "74b6448",
-        "stage07_r10_rc": "this commit"
-    },
-    "mock_verification": {
-        "benchmarks_vm": "10/100/500/2500 instruments; ingest 24k-65k rows/s; feature universe 0.02-3.58s; backtest[100] ~39-41s; peak RSS 213-1269 MB (VM, not Pi)",
-        "frontend_build": "PASS (JS 247.08 kB / gzip 73.40 kB, CSS 6.67 kB)",
-        "mock_pipeline_e2e": "PASS (collect -> evaluate/ranking -> alpha train/ranking -> snapshot SHA-256 verify -> portfolio backtest -> paper order)",
-        "pytest": "450 passed (chunked regression, VM)",
-        "ruff": "check/format clean"
-    },
-    "not_run": [
-        "R15 Final API Configuration Gate",
-        "R16 Live Integration Gate",
-        "R17 PO UAT",
-        "frontend render timing (browser BLOCKED)"
-    ],
-    "project": "MSPilot0001",
-    "release": "R1.0 RC",
-    "safety": {
-        "credentials_in_repo": "none",
-        "production_deployment": "none (PO approval required)",
-        "real_order_api": "none (code-audit + route-inventory tested)"
-    },
-    "unverified": [
-        "live provider behaviour (KIS/Kiwoom/KRX/OpenDART)",
-        "profitability / predictive power",
-        "Raspberry Pi 5 performance (VM numbers only)"
-    ],
-    "version": "1.0.0-rc.1",
-    "work_order": "WO-MSP-0002"
+  "baseline_beta_sha": "2e97bd82a38a866ae39f8704ec345a53a45fef99",
+  "beta_push": "BLOCKED (approval expiry on every stage snapshot attempt; remote beta verified unchanged at d5ed258f; local commits above are the traceable record until an approved push)",
+  "blocked": [
+    "G11 browser E2E desktop/mobile visual (VM sandbox cannot reach loopback; Chromium download policy-blocked; local closure package docs/G11_LOCAL_CLOSURE.md)",
+    "beta push (approval expiry; remote d5ed258f)"
+  ],
+  "criteria": {
+    "R01_b01_defects": "PASS",
+    "R02_provider_contract": "PASS (live UNVERIFIED)",
+    "R03_collection_storage": "PASS",
+    "R04_feature_statistical": "PASS",
+    "R05_regime": "PASS",
+    "R06_strategies": "PASS (profitability UNVERIFIED)",
+    "R07_alpha_ranking": "PASS (predictive power UNVERIFIED)",
+    "R08_pit_backtest": "PASS",
+    "R09_paper_trading": "PASS",
+    "R10_workbench": "PASS (RC.2 browser E2E on CI Chromium, G11 closed on CI runner)",
+    "R11_mock_live_isolation": "PASS",
+    "R12_mock_e2e": "PASS",
+    "R13_stability_security": "PASS",
+    "R14_deployment_package": "PASS",
+    "R15_api_configuration": "NOT RUN (Final Gate)",
+    "R16_live_integration": "NOT RUN (Final Gate)",
+    "R17_po_uat": "NOT RUN (Final Gate)"
+  },
+  "date_kst": "2026-12-13",
+  "deliverables": [
+    "README.md",
+    "ARCHITECTURE.md",
+    "DATA_CONTRACT.md",
+    "API_SPEC.md",
+    "PROVIDER_CONTRACT.md",
+    "STRATEGY_CATALOG.md",
+    "VALIDATION_POLICY.md",
+    "ROADMAP.md",
+    "DEVELOPMENT_STATUS.json",
+    "DEPLOYMENT_GUIDE.md",
+    "API_CONFIGURATION_GUIDE.md",
+    "QA_REPORT.md",
+    "KNOWN_LIMITATIONS.md",
+    "RELEASE_MANIFEST.json",
+    "UAT_CHECKLIST.md",
+    "docs/G11_LOCAL_CLOSURE.md",
+    "deploy/ (install/update/backup/restore/healthcheck/bundle + systemd unit)",
+    "VISUALIZATION_ARCHITECTURE.md",
+    "VISUALIZATION_CONTRACT.md",
+    "UI_REVISION_REPORT.md",
+    "frontend/tests/workbench.spec.ts + restart.spec.ts (browser E2E)",
+    "CI artifact e2e-evidence (screenshots 4 viewports x 11 pages, Playwright report, server logs)"
+  ],
+  "live_verification": {
+    "predictive_power": "UNVERIFIED",
+    "profitability": "UNVERIFIED",
+    "provider_auth": "UNVERIFIED (no credentials until Final API Configuration Gate)",
+    "provider_data": "UNVERIFIED"
+  },
+  "local_commits": {
+    "baseline": "ead40ae",
+    "stage01_b01_correction": "4b267bc",
+    "stage02_b02_data_platform": "86c708c",
+    "stage03_b03_quant_research": "a2ed598",
+    "stage04_b04_alpha": "741654a",
+    "stage05_b05_backtest_paper": "ff53250",
+    "stage06_b09_workbench": "74b6448",
+    "stage07_r10_rc": "this commit"
+  },
+  "mock_verification": {
+    "benchmarks_vm": "10/100/500/2500 instruments; ingest 24k-65k rows/s; feature universe 0.02-3.58s; backtest[100] ~39-41s; peak RSS 213-1269 MB (VM, not Pi)",
+    "frontend_build": "PASS (JS 247.08 kB / gzip 73.40 kB, CSS 6.67 kB)",
+    "mock_pipeline_e2e": "PASS (collect -> evaluate/ranking -> alpha train/ranking -> snapshot SHA-256 verify -> portfolio backtest -> paper order)",
+    "pytest": "450 passed (chunked regression, VM)",
+    "ruff": "check/format clean"
+  },
+  "not_run": [
+    "R15 Final API Configuration Gate",
+    "R16 Live Integration Gate",
+    "R17 PO UAT",
+    "UI timings at 100/500/2500 instruments (Mock universe has 10)",
+    "Live provider display"
+  ],
+  "project": "MSPilot0001",
+  "release": "R1.0 RC.2",
+  "safety": {
+    "credentials_in_repo": "none",
+    "production_deployment": "none (PO approval required)",
+    "real_order_api": "none (code-audit + route-inventory tested)"
+  },
+  "unverified": [
+    "live provider behaviour (KIS/Kiwoom/KRX/OpenDART)",
+    "profitability / predictive power",
+    "Raspberry Pi 5 performance (VM numbers only)"
+  ],
+  "version": "1.0.0-rc.2",
+  "work_order": "WO-MSP-0003",
+  "rc2_gates": {
+    "V01": "PASS",
+    "V02": "PASS",
+    "V03": "PASS",
+    "V04": "PASS",
+    "V05": "PARTIAL (no parameter sensitivity / historical evaluation)",
+    "V06": "PASS",
+    "V07": "PASS",
+    "V08": "PASS",
+    "V09": "PASS",
+    "V10": "PASS",
+    "V11": "PASS",
+    "V12": "PASS Mock / Live NOT RUN",
+    "V13": "PASS",
+    "V14": "PASS",
+    "V15": "PASS",
+    "V16": "PASS",
+    "V17": "PASS",
+    "V18": "PASS"
+  },
+  "rc2_evidence": {
+    "backend_ci_run": "49108805094 (464 passed, ruff clean)",
+    "e2e_ci_run": "49110109328 (16 + 1 restart passed)",
+    "frontend_unit": "16 passed"
+  },
+  "ui_hosting": "Real UI is served by the FastAPI backend from frontend/dist (127.0.0.1:8000). gh-pages, if used, is a static preview without server functions.",
+  "bundle": {
+    "script": "deploy/bundle.sh",
+    "name": "MSPilot0001-1.0.0rc2.tar.gz",
+    "includes_frontend_dist": true
+  }
 }

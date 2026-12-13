@@ -1,11 +1,11 @@
 {
   "project": "MSPilot0001",
-  "work_order": "WO-MSP-0002",
-  "stage": "07 \u2014 R1.0 Release Candidate",
-  "stage_status": "RC frozen 1.0.0-rc.1 (pytest 450 passed chunked regression; ruff clean; frontend build PASS JS 247.08 kB; Mock pipeline E2E PASS; benchmarks 10/100/500/2500 VM; G11 browser BLOCKED with local closure package; live/profitability UNVERIFIED; R01-R14 PASS (R10 browser verification BLOCKED); R15-R17 NOT RUN Final Gates)",
+  "work_order": "WO-MSP-0003",
+  "stage": "RC.2 — Visual Workbench Revision",
+  "stage_status": "RC frozen 1.0.0-rc.2: V01-V18 PASS except V05 PARTIAL (no parameter-sensitivity / historical evaluation) and V12 Live NOT RUN; backend pytest 464 passed + ruff clean (CI); frontend vitest 16 passed, tsc + build PASS; browser E2E 16 + 1 restart passed on CI Chromium (G11 closed on CI runner); UI timings measured at 4 viewports with 10 instruments, 100/500/2500 NOT RUN",
   "baseline_beta_sha": "d5ed258f8c9c1bc3be2d5eca9492a96a2bb85bb3",
-  "beta_push": "BLOCKED: every stage snapshot push approval expired; remote beta verified unchanged d5ed258f; local commits are the traceable record",
-  "stage01_defects": "F01-F08 fixed (QA_REPORT.md \u00a710)",
+  "beta_push": "rc.2 stages pushed to origin/beta (stage commits listed in rc2.commits)",
+  "stage01_defects": "F01-F08 fixed (QA_REPORT.md §10)",
   "stage02": {
     "provider_contract": "10-capability matrix/provider (unsupported explicit), error normalization, rate limiter, retry/backoff, health check, injectable transport",
     "adapters": {
@@ -19,7 +19,7 @@
     "scale_vm_measured": "975,000 rows in 16.24s (60,055 rows/s), DuckDB 111.9 MB; 500-instrument Mock backfill 45.84s (generation-dominated). VM, not Pi.",
     "tests": "208 passed (provider KIS 36/Kiwoom 26/KRX 38/DART 32/Mock 28, collection 9, API 2, scale 2, Stage 01 + pre-existing rest)"
   },
-  "next_stage": "Final API Configuration Gate (PO) -> Live Integration -> PO UAT",
+  "next_stage": "PO acceptance of RC.2 -> Final API Configuration Gate -> Live Integration -> PO UAT",
   "mock_live_isolation": "provider/data_kind/dataset_id/revision on records + API; mock never real performance",
   "api_keys_requested": false,
   "unverified": [
@@ -51,7 +51,7 @@
   },
   "stage04": {
     "engine": "feature selection (AUC+VIF), labels (fwd return + triple-barrier), calibrated probability (isotonic/Platt on held-out split; null without calibration), conditional expected profit/loss, cost-explicit net EV, risk, ranking, abstention (CI/base-rate/support/margin rules)",
-    "baselines": "empirical frequency (null), logistic IRLS, CART, gradient boosting \u2014 numpy only, seeded deterministic, identical data/split, Brier/log-loss/AUC/ECE/coverage/inference-cost compared",
+    "baselines": "empirical frequency (null), logistic IRLS, CART, gradient boosting — numpy only, seeded deterministic, identical data/split, Brier/log-loss/AUC/ECE/coverage/inference-cost compared",
     "validation": "chronological train/calibration/holdout + purge + embargo; walk-forward per-fold refit; PIT features (truncation-proven); first-print revision training data; survivorship composition recorded",
     "synthetic_evidence": "planted panel logistic AUC 0.720 Brier 0.2175 vs null 0.2523 coverage 0.47; pure noise AUC 0.48-0.55, no Brier edge vs null, coverage 0.00-0.10 (abstention dominates)",
     "registry_api_ui": "SQLite alpha_models registry + DuckDB alpha_predictions identity; POST /jobs/alpha-train, GET /alpha/models[/{id}], GET /alpha/ranking; session-closed alpha.updated hook; Screener Alpha panel",
@@ -79,5 +79,51 @@
     "benchmarks_vm": "ingest 24k-65k rows/s; feature universe 0.02s@10 to 3.58s@2500; backtest[100] ~39-41s; RSS 213MB@10 to 1269MB@2500; API median 2.9-7.6ms (TestClient)",
     "deployment": "deploy/install|update|backup|restore|healthcheck|bundle.sh + hardened systemd unit; loopback 127.0.0.1:8000 default",
     "criteria": "R01-R14 PASS (R10 with G11 browser BLOCKED); R15-R17 NOT RUN"
+  },
+  "rc2": {
+    "version": "1.0.0-rc.2",
+    "baseline_beta_sha": "2e97bd82a38a866ae39f8704ec345a53a45fef99",
+    "commits": [
+      "50671f5",
+      "0be9d29",
+      "bbe611b",
+      "1a62dcf",
+      "81f5570",
+      "5e14070",
+      "d26bd41",
+      "414d58b",
+      "88845d3",
+      "a9014bf",
+      "21d23df"
+    ],
+    "ci_evidence": {
+      "backend_run": "49108805094",
+      "e2e_run": "49110109328",
+      "e2e_artifact": "e2e-evidence (expires 2027-03-13)"
+    },
+    "docs": [
+      "VISUALIZATION_ARCHITECTURE.md",
+      "VISUALIZATION_CONTRACT.md",
+      "UI_REVISION_REPORT.md",
+      "QA_REPORT.md §17",
+      "KNOWN_LIMITATIONS.md (RC.2 section)"
+    ],
+    "chart_engine": "Apache ECharts 5.6.0, bundled (no CDN), one lazy chunk",
+    "bundle": {
+      "baseline_js_kb": 247.08,
+      "entry_js_kb": 166.2,
+      "echarts_js_kb": 740.2,
+      "echarts_js_gzip_kb": 246.94,
+      "css_kb": 9.86
+    },
+    "not_run": [
+      "UI timings at 100/500/2500 instruments",
+      "Live provider display (Final API Configuration Gate)",
+      "dark theme",
+      "screenshots committed to beta (CI artifact only)"
+    ],
+    "api_keys_requested": false,
+    "real_account_orders": false,
+    "core_engines_changed": false
   }
 }

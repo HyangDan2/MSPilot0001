@@ -160,6 +160,9 @@
   report row counts per second.
 - **Parameter-sensitivity chart not built**: the engine has no parameter-grid
   job, and a sensitivity view from fewer than two runs would be invented.
+- **No historical strategy evaluation job**: Strategy shows the latest stored
+  ranking and backtest entries/exits; past signals are not replayed, and the
+  latest signal is never copied back in time.
 - **UI timings at 100 / 500 / 2,500 instruments NOT RUN**: the Mock universe
   has 10 instruments. Only the 10-instrument timings measured by the CI
   browser run are reported.
