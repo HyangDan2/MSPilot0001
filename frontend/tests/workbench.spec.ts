@@ -82,6 +82,34 @@ test.describe.serial("functional flows (1440x900)", () => {
     perf.market_bars = a.timestamps.length;
   });
 
+  test("F03b interval change, zoom keeps its window on refresh, tooltip shows the bar", async ({ page }) => {
+    await page.goto("/#market?i=005930");
+    await chartOption(page, "market-candle");
+    await page.getByRole("group", { name: "interval" }).getByRole("button", { name: "5m" }).click();
+    await expect(page).toHaveURL(/iv=5m/);
+    await expect(page.getByTestId("market-candle")).toHaveAttribute("data-identity", /5m/);
+    const o = await chartOption(page, "market-candle");
+    const a = await api(page, "/instruments/005930/indicators/series?interval=5m&limit=800");
+    const c = o.series.find((s: any) => s.type === "candlestick").data;
+    expect(c.length).toBe(a.timestamps.length);
+    const last = c[c.length - 1];
+    expect(Array.isArray(last) ? last[1] : last.value[1]).toBe(a.ohlcv.close[a.ohlcv.close.length - 1]);
+    // zoom to the last 25 % and check the window survives a data refresh (SSE invalidation)
+    await page.evaluate(() => (window as any).__mspCharts["market-candle"].dispatchAction({ type: "dataZoom", start: 75, end: 100 }));
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("msp:sse", { detail: { type: "market.data.received" } })));
+    await page.waitForTimeout(2600); // query refresh is throttled to 2 s
+    await settle(page);
+    const z = await chartOption(page, "market-candle");
+    expect(Math.round(z.dataZoom[0].start)).toBe(75);
+    // tooltip for the last bar
+    const ci = z.series.findIndex((s: any) => s.type === "candlestick");
+    await page.evaluate(([i, n]) => (window as any).__mspCharts["market-candle"].dispatchAction({ type: "showTip", seriesIndex: i, dataIndex: n }), [ci, c.length - 1]);
+    const tip = page.locator('[data-testid="market-candle"] div[style*="9999999"]').first();
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText(/\d/);
+    perf.market_5m_bars = a.timestamps.length;
+  });
+
   test("F04 rapid instrument switching never shows a stale instrument (V14)", async ({ page }) => {
     await page.goto("/#market?i=005930");
     await chartOption(page, "market-candle");
@@ -163,6 +191,7 @@ test.describe.serial("functional flows (1440x900)", () => {
     await boxes.nth(0).check();
     await boxes.nth(1).check();
     await settle(page);
+    fs.writeFileSync(`${RESULTS}/state-backtest.json`, JSON.stringify({ runId, equity: a.equity.values }));
     const cmp = await chartOption(page, "backtest-compare-equity");
     expect(cmp.series.filter((s: any) => !String(s.name).startsWith("DD")).length).toBe(2);
   });
@@ -187,6 +216,7 @@ test.describe.serial("functional flows (1440x900)", () => {
     const o = await chartOption(page, "paper-equity");
     expect(o.series[0].data.map((d: any) => d[1])).toEqual(a.equity);
     expect(a.events.some((e: any) => e.type === "fill")).toBe(true);
+    fs.writeFileSync(`${RESULTS}/state-paper.json`, JSON.stringify({ acct, equity: a.equity, events: a.events.length }));
   });
 
   test("F10 data manager heatmap and job timeline reflect stored records", async ({ page }) => {

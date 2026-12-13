@@ -96,13 +96,28 @@ jobs:
         working-directory: backend
         run: |
           nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/server.pid"
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/api/v1/health && break; sleep 2; done
       - name: Playwright
         working-directory: frontend
-        run: npx playwright test
+        run: npx playwright test --grep-invert @restart
+      - name: Restart server (flow 11)
+        working-directory: backend
+        run: |
+          kill "$(cat "$RUNNER_TEMP/server.pid")"
+          sleep 3
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/server2.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/api/v1/health && break; sleep 2; done
+      - name: Playwright after restart
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: tests/results/playwright-restart.json
+        run: npx playwright test --grep @restart --reporter=list,json
       - name: Server log
         if: always()
-        run: cp "$RUNNER_TEMP/server.log" frontend/tests/results/server.log || true
+        run: |
+          cp "$RUNNER_TEMP/server.log" frontend/tests/results/server.log || true
+          cp "$RUNNER_TEMP/server2.log" frontend/tests/results/server-after-restart.log || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
