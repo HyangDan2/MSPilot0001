@@ -124,10 +124,41 @@ SIGTERM (systemd stop) shuts down the scheduler first, then the worker
 `interrupted` and are recoverable. Restarting re-registers schedules from
 the persisted schedule table, not from memory.
 
-## 8. Security notes (PoC)
+## 8. Security notes (B0.9)
 
-- Bind to `127.0.0.1` by default; do not expose the port publicly without
-  adding authentication (none exists in B0.1).
-- Never commit `.env` or the data directory. Provider credentials are
-  supplied only via environment / secret store at run time.
-- External realtime APIs are never called without credentials.
+- Bind to `127.0.0.1` by default. Binding a non-loopback address
+  without an admin password is **refused at startup**. Set
+  `MSP_ADMIN_PASSWORD` or set the password in Settings (localhost
+  first-run) before any network exposure; put TLS termination in a
+  reverse proxy — the app serves plain HTTP.
+- Provider credentials are entered in the Settings UI and stored
+  Fernet-encrypted in `meta.sqlite` under `MSP_VAULT_KEY` or a
+  generated `<data_dir>/.vault_key` (0600). Back up the key with the
+  database or credentials become unrecoverable; treat both as
+  secrets. Environment credentials (`MSP_KIS_*` etc.) remain a
+  supported fallback. Never commit `.env`, the data directory, or
+  the vault key.
+- External provider APIs are never called without credentials, and
+  auth probes happen only on the explicit Settings connection test.
+- No real-account order API exists in this system at any stage.
+
+## 9. R1.0 RC deployment package (Stage 07)
+
+Operator-run scripts in `deploy/` (never executed against production by
+an agent; production deployment requires PO approval):
+
+| Script | Purpose |
+|---|---|
+| `deploy/install.sh` | Install to `/opt/MSPilot0001`, data `/var/lib/mspilot`, env `/etc/mspilot/mspilot.env` (0600, template `.env.example`), systemd unit; creates `mspilot` system user |
+| `deploy/update.sh` | Backup → stop → install → start → health check |
+| `deploy/backup.sh` | Timestamped tar.gz of the data dir + SHA-256 |
+| `deploy/restore.sh <archive>` | Verify checksum, restore data dir, restart, health check (rollback path) |
+| `deploy/healthcheck.sh` | Exit 0 only when `GET /api/v1/health` reports `ok` |
+| `deploy/bundle.sh` | Linux release bundle tar.gz + SHA-256 (no data/credentials/venv/node_modules) |
+
+Defaults avoid HD²LAB service conflicts: loopback bind `127.0.0.1:8000`,
+dedicated user/directories, single process serving API + frontend build.
+Targets: Raspberry Pi 5 (ARM64) and Linux x86_64; Python ≥3.12,<3.13;
+Node ≥20 at build time only. Resource numbers in QA_REPORT.md §16 are
+VM measurements, **not** Pi 5 measurements. Rollback = restore the
+pre-update backup and re-run `install.sh` from the previous bundle.

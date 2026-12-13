@@ -89,6 +89,11 @@ class JobManager:
         return self.get(job_id)
 
     def _run(self, job_id: str, job_type: str, fn, args, cancel_flag) -> None:
+        if cancel_flag.is_set():
+            # Cancelled while queued: never start the work at all.
+            self._set_state(job_id, "cancelled", progress=100)
+            self.dispatcher.emit("job.completed", {"job_id": job_id, "state": "cancelled"})
+            return
         self._set_state(job_id, "running", progress=0)
         self.dispatcher.emit("job.started", {"job_id": job_id, "job_type": job_type})
         try:

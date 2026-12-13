@@ -1,0 +1,83 @@
+{
+  "project": "MSPilot0001",
+  "work_order": "WO-MSP-0002",
+  "stage": "07 \u2014 R1.0 Release Candidate",
+  "stage_status": "RC frozen 1.0.0-rc.1 (pytest 450 passed chunked regression; ruff clean; frontend build PASS JS 247.08 kB; Mock pipeline E2E PASS; benchmarks 10/100/500/2500 VM; G11 browser BLOCKED with local closure package; live/profitability UNVERIFIED; R01-R14 PASS (R10 browser verification BLOCKED); R15-R17 NOT RUN Final Gates)",
+  "baseline_beta_sha": "d5ed258f8c9c1bc3be2d5eca9492a96a2bb85bb3",
+  "beta_push": "BLOCKED: every stage snapshot push approval expired; remote beta verified unchanged d5ed258f; local commits are the traceable record",
+  "stage01_defects": "F01-F08 fixed (QA_REPORT.md \u00a710)",
+  "stage02": {
+    "provider_contract": "10-capability matrix/provider (unsupported explicit), error normalization, rate limiter, retry/backoff, health check, injectable transport",
+    "adapters": {
+      "kis": "official-spec implementation; live UNVERIFIED",
+      "kiwoom": "official-spec implementation; live UNVERIFIED",
+      "krx": "official-spec implementation; live UNVERIFIED",
+      "dart": "official-spec implementation; live UNVERIFIED",
+      "mock": "15 deterministic scenarios; normal bit-identical to B0.1 at seed 42"
+    },
+    "collection": "backfill checkpoint/resume/cancel, incremental, scheduled + event-driven, master diff history, aux, dedup, revision republication, snapshot SHA-256 + provenance, retention, quality management",
+    "scale_vm_measured": "975,000 rows in 16.24s (60,055 rows/s), DuckDB 111.9 MB; 500-instrument Mock backfill 45.84s (generation-dominated). VM, not Pi.",
+    "tests": "208 passed (provider KIS 36/Kiwoom 26/KRX 38/DART 32/Mock 28, collection 9, API 2, scale 2, Stage 01 + pre-existing rest)"
+  },
+  "next_stage": "Final API Configuration Gate (PO) -> Live Integration -> PO UAT",
+  "mock_live_isolation": "provider/data_kind/dataset_id/revision on records + API; mock never real performance",
+  "api_keys_requested": false,
+  "unverified": [
+    "live provider auth/behaviour (Final Gates)",
+    "profitability / predictive power",
+    "Raspberry Pi 5 performance (VM numbers only)"
+  ],
+  "blocked": [
+    "G11 browser E2E in VM sandbox (local closure package docs/G11_LOCAL_CLOSURE.md)",
+    "beta push (approval expiry; remote d5ed258f)"
+  ],
+  "local_commits": {
+    "baseline": "ead40ae",
+    "stage01": "4b267bc",
+    "stage01_docs": "7daf2c0",
+    "stage02": "this commit",
+    "stage03": "a2ed598",
+    "stage04": "741654a",
+    "stage05": "ff53250",
+    "stage06": "74b6448",
+    "stage07": "this commit"
+  },
+  "stage03": {
+    "indicators": "15 indicator families, definitions+warm-up documented, hand-computed reference tests (27)",
+    "statistics": "descriptive/distribution/correlation/OLS+HAC/logistic/tests/CI/bootstrap/multiple-testing/sensitivity/walk-forward/ACF-LB, numpy+math only (37 tests)",
+    "regime": "bull/bear/sideways/high-vol/low-vol/unknown, deterministic thresholds, PIT truncation-proven (25 tests)",
+    "strategy_library": "12 intraday + 12 swing modules, full specs, event-path wired, signal identity; sector/order-book capability-gated withheld in production (72+5 tests)",
+    "profitability": "UNVERIFIED (mock only)"
+  },
+  "stage04": {
+    "engine": "feature selection (AUC+VIF), labels (fwd return + triple-barrier), calibrated probability (isotonic/Platt on held-out split; null without calibration), conditional expected profit/loss, cost-explicit net EV, risk, ranking, abstention (CI/base-rate/support/margin rules)",
+    "baselines": "empirical frequency (null), logistic IRLS, CART, gradient boosting \u2014 numpy only, seeded deterministic, identical data/split, Brier/log-loss/AUC/ECE/coverage/inference-cost compared",
+    "validation": "chronological train/calibration/holdout + purge + embargo; walk-forward per-fold refit; PIT features (truncation-proven); first-print revision training data; survivorship composition recorded",
+    "synthetic_evidence": "planted panel logistic AUC 0.720 Brier 0.2175 vs null 0.2523 coverage 0.47; pure noise AUC 0.48-0.55, no Brier edge vs null, coverage 0.00-0.10 (abstention dominates)",
+    "registry_api_ui": "SQLite alpha_models registry + DuckDB alpha_predictions identity; POST /jobs/alpha-train, GET /alpha/models[/{id}], GET /alpha/ranking; session-closed alpha.updated hook; Screener Alpha panel",
+    "predictive_power": "UNVERIFIED (mock/synthetic only)"
+  },
+  "stage05": {
+    "execution_model": "authoritative CostModel (commission 1.5bp/side, sell tax 18bp, slippage 5bp capped in-bar, participation partial fills, latency bars, halt=no fill, gap at next open); shared by portfolio backtest + paper; undefined metrics null",
+    "portfolio_backtest": "multi-instrument equal/score-weighted allocation, max positions + exposure/position caps, intraday/swing policies, target/stop barriers conservative same-bar + optimistic sensitivity, corporate actions split/dividend, strategy comparison identical dataset, identity-persisted equity/trades/fills, cash identity + no-lookahead mutation-proven",
+    "paper_trading": "virtual accounts/cash/positions/orders SQLite-persisted (restart recovery), shared fill model on stored bars, valuation, risk limits, emergency stop, opt-in alpha auto-trade with abstention respected, session-closed hook; NO real order API (code-audit test)",
+    "api_ui": "POST /jobs/portfolio-backtest, /jobs/backtest-compare, GET /backtests[/{id}], /paper/accounts...; Backtest portfolio panel + Paper Trading page, Mock/UNVERIFIED labelling",
+    "profitability": "UNVERIFIED (mock/synthetic only)"
+  },
+  "stage06": {
+    "workbench": "11 screens Overview/Market/Screener/Strategy/Research/Alpha/Backtest/Paper/DataManager/JobManager/Settings, HD2LAB dense desktop, single-row toolbar, mobile drawer, sortable/searchable tables, chart zoom/pan/crosshair, SSE job progress, Mock/Live always visible, no dead controls",
+    "settings_security": "per-provider enable/disable (blocks collection), capability matrix, masked credential entry, paper mode, rate-limit override to adapter, explicit connection test only external-auth path (unconfigured=no network), Mock/Live switch refused when live unconfigured, mock scenario/seed, delete/replace; Fernet-encrypted vault in SQLite (MSP_VAULT_KEY or .vault_key 0600), env fallback; plaintext absent from DB/API/logs proven by tests",
+    "auth": "admin password env/Settings PBKDF2, HttpOnly session cookie/Bearer gate on /api/v1, non-loopback bind without password refused, health/status no network probe",
+    "api_guide": "API_CONFIGURATION_GUIDE.md; KRX/OpenDART official terms verified, KIS/Kiwoom issuance/hosts/limits UNVERIFIED",
+    "browser_e2e": "NOT RUN / BLOCKED (G11, Stage 07)",
+    "live": "UNVERIFIED (Final Gates)"
+  },
+  "stage07": {
+    "version": "1.0.0-rc.1",
+    "regression": "450 passed (447 prior + 3 RC E2E), chunked, VM disk-bound",
+    "rc_e2e": "collect -> evaluate/ranking -> alpha train/ranking -> snapshot SHA-256 -> portfolio backtest -> paper order; restart recovery; API contract inventory (no real-order routes)",
+    "benchmarks_vm": "ingest 24k-65k rows/s; feature universe 0.02s@10 to 3.58s@2500; backtest[100] ~39-41s; RSS 213MB@10 to 1269MB@2500; API median 2.9-7.6ms (TestClient)",
+    "deployment": "deploy/install|update|backup|restore|healthcheck|bundle.sh + hardened systemd unit; loopback 127.0.0.1:8000 default",
+    "criteria": "R01-R14 PASS (R10 with G11 browser BLOCKED); R15-R17 NOT RUN"
+  }
+}

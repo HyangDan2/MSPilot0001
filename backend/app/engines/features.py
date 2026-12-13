@@ -36,13 +36,14 @@ def compute_features(
     close = pd.to_numeric(bars["close"], errors="coerce").astype(float)
     volume = pd.to_numeric(bars["volume"], errors="coerce").astype(float)
 
+    std_window = min(20, ma_long)
     ma_s = close.rolling(ma_short).mean()
     ma_l = close.rolling(ma_long).mean()
     ret_1 = close.pct_change(1)
-    ret_5 = close.pct_change(5)
-    ret_20 = close.pct_change(20)
-    std20 = close.rolling(20).std()
-    vol_ma20 = volume.rolling(20).mean()
+    ret_5 = close.pct_change(min(5, ma_long - 1))
+    ret_20 = close.pct_change(min(20, ma_long - 1))
+    std20 = close.rolling(std_window).std()
+    vol_ma20 = volume.rolling(std_window).mean()
 
     i = len(close) - 1
     if np.isnan(ma_l.iloc[i]) or np.isnan(std20.iloc[i]) or std20.iloc[i] == 0:
@@ -86,17 +87,27 @@ class FeatureEngine:
         dataset_id: str,
         ma_short: int = 20,
         ma_long: int = 60,
+        provider: str | None = None,
+        scope_dataset_id: str | None = None,
+        engine: str = "feature",
     ) -> dict:
-        bars = self.data_engine.bars_as_of(instrument_id, interval, decision_at)
+        bars = self.data_engine.bars_as_of(
+            instrument_id,
+            interval,
+            decision_at,
+            provider=provider,
+            dataset_id=scope_dataset_id,
+        )
         feats = compute_features(bars, decision_at, ma_short, ma_long)
         input_available = bars["available_ts"].max()
         self.store.execute_duck(
             """INSERT OR REPLACE INTO features
                (dataset_id, engine, instrument_id, decision_at, spec_version,
                 feature_json, input_available_ts)
-               VALUES (?, 'feature', ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             [
                 dataset_id,
+                engine,
                 instrument_id,
                 decision_at,
                 SPEC_VERSION,

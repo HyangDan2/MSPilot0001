@@ -1,17 +1,28 @@
 [Unit]
-Description=MSPilot0001 KRX Quant Server (PoC B0.1)
+Description=MSPilot0001 KRX Quant Server (R1.0 RC)
 After=network.target
 
 [Service]
 Type=simple
 User=mspilot
 WorkingDirectory=/opt/MSPilot0001/backend
+EnvironmentFile=-/etc/mspilot/mspilot.env
 Environment=MSP_DATA_DIR=/var/lib/mspilot
-ExecStart=/opt/MSPilot0001/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Environment=MSP_HOST=127.0.0.1
+Environment=MSP_PORT=8000
+# Default bind is loopback-only (127.0.0.1:8000) to avoid conflicts with
+# other HD2LAB services. Non-loopback bind is refused at startup unless
+# an admin password is set; terminate TLS in a reverse proxy.
+ExecStart=/opt/MSPilot0001/backend/.venv/bin/uvicorn app.main:app --host $MSP_HOST --port $MSP_PORT
 Restart=on-failure
 RestartSec=5
+# Graceful shutdown: SIGTERM stops the scheduler and the worker cleanly.
 KillSignal=SIGTERM
 TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mspilot
 
 [Install]
 WantedBy=multi-user.target

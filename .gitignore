@@ -39,3 +39,9 @@ data/
 
 # TS build info
 *.tsbuildinfo
+
+# Credential vault key / metadata DB (Stage 06)
+.vault_key
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

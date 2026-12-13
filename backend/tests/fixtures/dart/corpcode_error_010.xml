@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- corpCode.xml error path: plain XML instead of a ZIP. -->
+<result>
+  <status>010</status>
+  <message>등록되지 않은 인증키입니다.</message>
+</result>

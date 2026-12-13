@@ -1,3 +1,3 @@
-"""MSPilot0001 — KRX Quantitative Analysis Server (PoC B0.1)."""
+"""MSPilot0001 — KRX Quantitative Analysis Server (R1.0 RC)."""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0-rc.1"

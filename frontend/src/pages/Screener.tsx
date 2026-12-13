@@ -1,60 +1,103 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "../api";
+import { useApp } from "../context";
+import { useLoad } from "../hooks";
+import { fmtNum, fmtTs } from "../format";
+import { DataTable, type Column } from "../components/DataTable";
+import { Card, Empty, ErrorBox, Loading } from "../components/ui";
 
 export function Screener() {
+  const { navigate } = useApp();
+  const strategies = useLoad(() => api.strategies());
   const [strategy, setStrategy] = useState("momentum");
   const [signal, setSignal] = useState("ALL");
   const [minScore, setMinScore] = useState("");
-  const [rows, setRows] = useState<any[]>([]);
-  const [err, setErr] = useState("");
+  const ranking = useLoad(() => api.ranking(strategy), [strategy]);
 
-  const load = () => {
-    api.ranking(strategy)
-      .then(setRows)
-      .catch((e) => setErr(String(e)));
-  };
-  useEffect(load, [strategy]);
-
+  const rows = ranking.data ?? [];
+  const signals = useMemo(
+    () => ["ALL", ...Array.from(new Set(rows.map((r: any) => r.signal).filter(Boolean)))],
+    [rows],
+  );
   const filtered = rows.filter(
-    (r) => (signal === "ALL" || r.signal === signal) && (minScore === "" || r.score >= Number(minScore)),
+    (r: any) =>
+      (signal === "ALL" || r.signal === signal) &&
+      (minScore === "" || (typeof r.score === "number" && r.score >= Number(minScore))),
+  );
+
+  const columns: Column<any>[] = useMemo(
+    () => [
+      { key: "rank", label: "#", num: true, value: (r) => r.rank },
+      { key: "instrument_id", label: "Code", value: (r) => r.instrument_id },
+      { key: "signal", label: "Signal", value: (r) => r.signal },
+      { key: "score", label: "Score", num: true, value: (r) => r.score, render: (r) => fmtNum(r.score) },
+      { key: "rationale", label: "Rationale", value: (r) => r.rationale, render: (r) => <span className="wrap">{r.rationale ?? "—"}</span> },
+      { key: "policy", label: "Policy", value: (r) => r.policy },
+      { key: "dataset_id", label: "Dataset", value: (r) => r.dataset_id },
+      { key: "decision_at", label: "Evaluated", value: (r) => r.decision_at, render: (r) => fmtTs(r.decision_at) },
+    ],
+    [],
   );
 
   return (
     <div className="page">
-      <div className="row">
-        <select value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-          <option value="momentum">Momentum v1</option>
-          <option value="mean_reversion">Mean Reversion v1</option>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <strong style={{ fontSize: 15 }}>Screener</strong>
+        <select value={strategy} onChange={(e) => { setStrategy(e.target.value); setSignal("ALL"); }}>
+          {(strategies.data ?? []).map((s) => (
+            <option key={s.strategy_id} value={s.strategy_id}>
+              {s.name} ({s.strategy_id}{s.policy ? ` · ${s.policy}` : ""})
+            </option>
+          ))}
+          {!strategies.data && <option value="momentum">Momentum (momentum)</option>}
         </select>
-        <select value={signal} onChange={(e) => setSignal(e.target.value)}>
-          <option value="ALL">Signal: all</option>
-          <option value="BUY">BUY</option>
-          <option value="SELL">SELL</option>
-          <option value="HOLD">HOLD</option>
-        </select>
-        <input placeholder="min score" value={minScore} onChange={(e) => setMinScore(e.target.value)} style={{ width: 90 }} />
-        <button onClick={load}>Run</button>
-        <span className="muted">Scores are ranking signals, never profit probabilities.</span>
+        <span className="muted">
+          Score is a ranking signal — never a profit probability. Calibrated
+          probabilities live in Alpha.
+        </span>
+        <span className="spacer" />
+        <button onClick={() => navigate("alpha")}>Alpha →</button>
+        <button onClick={() => void ranking.reload()}>Refresh</button>
       </div>
-      {err && <p className="err">{err}</p>}
-      <div className="card" style={{ marginTop: 10 }}>
-        {filtered.length === 0 ? (
-          <p className="muted">No results — run Strategy → Evaluate first.</p>
+      <ErrorBox error={strategies.error} onRetry={() => void strategies.reload()} />
+      <ErrorBox error={ranking.error} onRetry={() => void ranking.reload()} />
+
+      <Card title="Ranking" sub={strategy}>
+        {ranking.loading && !ranking.data ? (
+          <Loading />
+        ) : rows.length === 0 && !ranking.error ? (
+          <div className="row">
+            <Empty text={`No ranking for ${strategy} yet — evaluate it first (legacy strategies) or run a backtest.`} />
+            <button onClick={() => navigate("strategy")}>Strategy → Evaluate</button>
+          </div>
         ) : (
-          <table>
-            <thead><tr><th>#</th><th>Code</th><th>Signal</th><th className="num">Score</th><th>Rationale</th><th>Evaluated</th></tr></thead>
-            <tbody>
-              {filtered.map((r) => (
-                <tr key={r.instrument_id}>
-                  <td>{r.rank}</td><td>{r.instrument_id}</td><td>{r.signal}</td>
-                  <td className="num">{r.score.toFixed(2)}</td><td>{r.rationale}</td>
-                  <td>{String(r.decision_at ?? r.evaluated_at ?? "").slice(0, 19).replace("T", " ")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={filtered}
+            columns={columns}
+            rowKey={(r) => `${r.instrument_id}-${r.rank}`}
+            searchPlaceholder="Search code / rationale…"
+            initialSort={{ key: "rank", dir: 1 }}
+            maxHeight={560}
+            emptyText="No rows match the signal / score filters."
+            filters={
+              <>
+                <select value={signal} onChange={(e) => setSignal(e.target.value)}>
+                  {signals.map((s) => (
+                    <option key={s} value={s}>{s === "ALL" ? "Signal: all" : s}</option>
+                  ))}
+                </select>
+                <input
+                  placeholder="min score"
+                  inputMode="decimal"
+                  value={minScore}
+                  onChange={(e) => setMinScore(e.target.value)}
+                  style={{ width: 90 }}
+                />
+              </>
+            }
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 }

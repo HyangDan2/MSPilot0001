@@ -210,3 +210,369 @@ MSP_DATA_DIR=../data .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 curl localhost:8000/api/v1/health
 cd ../frontend && npm run build && npx playwright test   # G11: needs a non-sandboxed browser
 ```
+
+## 9. Beta build (2026-12-12, PO follow-up "베타에 빌드해두셈")
+
+Local verification of the beta content (beta HEAD `d5ed258f`, same tree):
+
+- Backend: `pip install -e ".[dev]"` (venv already present), pytest
+  **24 passed, 1 warning** (81.94 s; the warning is the same Starlette
+  `httpx` deprecation notice as in §2), `ruff check` clean,
+  `ruff format --check` clean (35 files).
+- Frontend: `npm ci`, `npm run build` succeeds (`tsc` clean, Vite 5.4.21,
+  JS 168.29 kB / CSS 2.35 kB — same as Gate B).
+
+CI: `.github/workflows/build-beta.yml` (added locally) runs the same checks on every push
+to `beta` and on pull requests targeting `beta` — backend job (Python 3.12,
+`pip install -e ".[dev]"`, ruff check + format check, pytest) and frontend
+job (Node 20, `npm ci`, `npm run build`). Build verification only: no
+deployment job, no secrets, no external service calls. Production
+deployment is NOT in scope (needs separate PO approval per the WO).
+
+**Push BLOCKED (2026-12-12 ~05:50 KST):** pushing the workflow + this QA
+section to `beta` failed twice with GitHub 403
+(`POST /repos/HyangDan2/MSPilot0001/git/trees: 403 Resource not accessible
+by integration`). The initial push (22:08 KST) succeeded while the repo was
+empty; the follow-up push to the non-empty repo uses the git-database API
+and is rejected — the Muse GitHub App installation's permission/scope does
+not cover it. Beta HEAD is still `d5ed258f`; no partial state, no new
+commit. Resolution needs the PO/App-installation side (same class as the
+earlier repo-creation/installation 403s). The workflow file and this section
+exist only in the local tree until the push succeeds.
+First Actions run: pending — no run exists until the workflow reaches beta.
+
+G11 remains BLOCKED (environment) pending the PO's local-machine run.
+
+## 10. WO-MSP-0002 Stage 01 — B0.1 Correction (2026-12-12)
+
+Master Work Order WO-MSP-0002 received 2026-12-12 23:00 KST (autonomous to
+R1.0; PO only at Final API Configuration Gate + UAT). Beta HEAD verified
+`d5ed258f` before work. All eight defects reproduced before fixing
+(repro evidence: bar.closed events 90 with 0 signals/features; schedules
+table 0 rows; re-ingest under another dataset inserted 0; buy fee was
+per-share 15.00 KRW instead of quantity-scaled 1,485.00 KRW on the probe).
+
+| ID | Verdict | Fix |
+|---|---|---|
+| F01 P0 | FIXED | `job_backtest` loads only the specified fixed dataset via `DataEngine.dataset_bars` (SHA-verified Parquet snapshot, else exact `dataset_id` rows); unknown dataset fails, never unscoped scan. Seed snapshots before backtesting. |
+| F02 P0 | FIXED | Buy commission on full notional; affordable qty `cash // (fill*(1+fee_rate))`; explicit cash accounting; trade `buy_fee`/`sell_fee`/`fee` (sum); identity final = capital + ΣPnL tested. |
+| F03 P0 | FIXED | `market.bar.closed` → feature persist → strategy evaluate → signal persist; `market.session.closed` → ranking. Persisted dedup keys suppress duplicate pipeline work on re-collection. |
+| F04 P1 | FIXED | `MOCK_UNIVERSE` removed from core models/store/services; fixture owned by MockProvider (`MOCK_INSTRUMENTS`); live providers return no universe; instruments upserted from provider ingestion. |
+| F05 P1 | FIXED | Schedules persisted in SQLite, seeded default, re-registered on startup honouring enabled/cron/target; `last_run_at` recorded. Restart test passes. |
+| F06 P1 | FIXED | `dataset_id` added to `price_bars` PK (in-place migration for existing DBs); provider/dataset filters on bars/coverage/ranking; PIT query picks highest revision available by decision time, one row per bar. |
+| F07 P1 | FIXED | README/ROADMAP/API_SPEC/QA_REPORT updated; `DEVELOPMENT_STATUS.json` added. Stale "repo does not exist" state superseded by §9/§10. |
+| F08 P1 | FIXED | Independent `ExecutionPolicy` registry: swing (1d, MA20/60, overnight hold) vs intraday (5m, MA5/20, tighter MR band, session-end force-exit at session close). Signals carry `policy`. |
+
+Additional verification (all in `backend/tests/test_stage01.py`, 11 tests):
+Experiment ID separates capital/params/data-content/policy; affordable
+quantity incl. fees; duplicate-event dedup; queued-cancel never runs and
+mid-backtest cancel persists nothing; SSE bounded queue drop-oldest with
+drop counting + unsubscribe; PIT same-bar revision selection.
+
+Regression: **pytest 35 passed** (24 pre-existing + 11 Stage 01), 1 warning
+(Starlette/httpx deprecation, dependency). `ruff check` + `ruff format`
+clean. Frontend `npm run build` PASS (JS 168.81 kB / CSS 2.35 kB; dataset_id
++ policy inputs wired to the API). No test deleted, no criteria relaxed.
+
+NOT RUN / BLOCKED (honest): G11 browser E2E remains BLOCKED (VM sandbox,
+§3 — Stage 07 scope). Beta push of Stage 01: see DEVELOPMENT_STATUS.json —
+403 blocker isolated, local commit recorded; no PAT workaround, no retry
+loop. Live-provider behaviour UNVERIFIED (no credentials, by design until
+Final API Configuration Gate).
+
+## 11. WO-MSP-0002 Stage 02 — B0.2 Data Platform (2026-12-12)
+
+**Verdict: implemented; live provider behaviour UNVERIFIED (no credentials
+by design until the Final API Configuration Gate).**
+
+- **Provider contract** (`providers/contract.py`, `transport.py`, `base.py`):
+  capability discovery (full 10-capability matrix per provider, unsupported
+  explicit), auth, instrument discovery/history, historical/intraday/index
+  bars, market session, fundamentals, disclosures, investor flow, corporate
+  actions, rate-limit policy, health check, error normalization
+  (kind + retryable). Transport is injectable: production httpx, tests use
+  Mock Transport with official-spec fixtures. Token-bucket rate limiter +
+  retry/backoff (Retry-After honoured) in the shared HTTP client.
+- **Adapters (real implementations, no placeholders):**
+  KIS (OAuth token cache + 1× reissue on auth error, daily 100-row and
+  minute hour-cursor pagination, 5m client aggregation, investor flow,
+  index, holiday session); Kiwoom (cont-yn/next-key pagination with
+  no-progress guard, ka10081/82/83/80/99/59, ka20006 index, signed prices);
+  KRX (AUTH_KEY, whole-market day files cached per endpoint/day, base-info
+  master merge + step-back, PIT available next day 08:00 KST);
+  OpenDART (body-status error mapping incl. 013=no-data, corpCode ZIP,
+  disclosure pagination, CFS→OFS fallback, PIT by filing receipt date,
+  disclosure-derived corporate actions).
+- **Mock scenarios (§3.3):** normal (bit-identical to B0.1 for seed 42),
+  bull/bear/sideways/high_volatility/gap/volume_surge/halt/
+  listing_delisting/missing_duplicate/revision/timeout/auth_failure/
+  rate_limit/pagination_failure; index/investor-flow/financials/
+  disclosures/corporate-actions synthetic surfaces, all `data_kind=mock`.
+- **Collection management:** backfill with per-unit checkpoints + resume +
+  cooperative cancel, incremental from latest stored bar, scheduled
+  (persisted) and event-driven (`collection.trigger`) collection, master
+  diff → listing/delisting/market-transfer history, aux collection
+  (index/investor/financials/disclosures/corporate actions), dedup,
+  revision republication (never overwrite; PIT selects highest available
+  revision), Parquet snapshot + SHA-256 with provider/data_kind provenance,
+  retention policy (intraday 400d default, daily forever; dry-run),
+  quality issues (missing/duplicate/price-jump recorded, fail-closed
+  validation).
+- **Scale (VM measurement, not Pi):** 2,500 instruments × 390 1m bars =
+  975,000 rows ingested in 16.24 s (60,055 rows/s), DuckDB file 111.9 MB;
+  500-instrument × 3-day Mock daily backfill 45.84 s (dominated by Mock
+  bar generation, not storage).
+- **Tests:** provider contract tests KIS 36 / Kiwoom 26 / KRX 38 /
+  OpenDART 32 / Mock scenarios 28, collection 9, API Stage 02 2, scale 2 —
+  full suite result in DEVELOPMENT_STATUS.json. Ruff clean; frontend
+  build PASS.
+- **NOT RUN / BLOCKED / UNVERIFIED:** live auth + live provider behaviour
+  UNVERIFIED (Final Gate); G11 browser E2E BLOCKED (VM sandbox, Stage 07);
+  beta push state in DEVELOPMENT_STATUS.json; profitability UNVERIFIED.
+
+## 12. WO-MSP-0002 Stage 03 — B0.3 Quantitative Research (2026-12-13)
+
+- **Feature Engine indicators** (`engines/indicators.py`): SMA/EMA, RSI,
+  MACD, Bollinger, ATR, ADX, session VWAP, OBV, ROC, Z-Score, Relative
+  Strength, Relative Volume, Volatility, Rolling High/Low, Drawdown —
+  explicit definitions + warm-up in STRATEGY_CATALOG.md; undefined
+  values None/NaN, never fabricated. Hand-computed reference tests.
+- **Statistical Engine** (`engines/statistics.py`, numpy/math only, no
+  scipy): descriptive, distribution/Jarque-Bera, Pearson/Spearman,
+  OLS + Newey-West HAC SE + VIF + rank-deficiency detection, logistic
+  IRLS + separation flag, t/Welch/paired/proportion/HAC-mean tests,
+  t/HAC/bootstrap (incl. moving-block) CIs, Bonferroni/Holm/BH,
+  parameter sensitivity, walk-forward splits + embargo/purging,
+  ACF/Ljung-Box. Known-coefficient recovery; t/chi² table values
+  <1e-9. Significance ≠ profitability (VALIDATION_POLICY.md).
+- **Market Regime Engine** (`engines/regime.py`): bull/bear/sideways/
+  high/low volatility/unknown; deterministic documented thresholds;
+  volatility-percentile precedence; PIT proven by truncation tests.
+- **Strategy Library**: 12 intraday + 12 swing independent modules with
+  full specs (STRATEGY_CATALOG.md), wired into the Stage 01 event path
+  under intraday/swing policies; signals carry dataset/provider/
+  data-kind/revision/experiment/strategy-version identity.
+  Capability-gated: sector (no sector_bars), order-flow (no order_book)
+  withhold in production; flow/disclosure/fundamentals/benchmark
+  strategies evaluate when PIT auxiliary data exists. Quantified wave
+  = deterministic pivot structure only.
+- **Tests:** indicators 27, statistics 37, regime 25, strategy library
+  72, Stage 03 integration 5 — **full suite 374 passed**, ruff clean,
+  frontend build PASS. Suite wall time 9m37s (pipeline now evaluates
+  14 strategies/instrument-event; signal persistence vectorized).
+- **NOT RUN / BLOCKED / UNVERIFIED:** profitability UNVERIFIED (mock
+  only); live provider behaviour UNVERIFIED (Final Gates); G11 browser
+  E2E BLOCKED (Stage 07); beta push state in DEVELOPMENT_STATUS.json.
+
+## 13. WO-MSP-0002 Stage 04 — B0.4 Alpha Engine (2026-12-13)
+
+- **Engine** (`engines/alpha.py`, numpy only — no sklearn in this
+  environment, no DL/GPU): feature selection (univariate AUC + VIF
+  pruning, train-only), label generation (forward return; triple-
+  barrier target/stop, same-bar = conservative stop-first),
+  probability estimation + calibration (isotonic PAVA / Platt, fitted
+  on held-out calibration split only; target-hit has its own
+  calibrator), expected return/risk from calibration-bin conditional
+  return statistics, ranking by net expected return, abstention
+  (incomplete features / no calibrated probability / bin support < 30
+  / probability ≤ base rate / Wilson CI includes base rate / net EV
+  ≤ costs + margin).
+- **Score ≠ probability enforced structurally:** without calibration
+  evidence `profit_probability`/`target_hit_probability` are null and
+  every candidate abstains. Score, probabilities, expected avg
+  profit/loss, cost, gross/net expected return, risk are separate
+  fields in API, DB (`alpha_predictions`), and UI.
+- **Baselines on identical data/split:** empirical frequency (null
+  model), logistic regression (Statistical Engine IRLS), CART tree,
+  gradient boosting (log-loss; seeded ≤8k-row fit subsample bound).
+  Chronological train/calibration/holdout with purge + embargo;
+  walk-forward folds with per-fold feature-selection refit.
+  Deterministic refit verified per model; fit/inference cost recorded.
+- **Synthetic verification (known structure):** planted
+  autocorrelated-drift panel (8×600): logistic AUC 0.720 / Brier
+  0.2175 / ECE 0.038 / coverage 0.47 vs null Brier 0.2523; GB AUC
+  0.707 / Brier 0.2265; walk-forward AUC 0.693. Pure-noise panel:
+  AUC 0.48–0.55, no model beats null Brier (0.2520) by a real
+  margin, coverage 0.00–0.10 (abstention dominates), walk-forward
+  coverage 0.03. PIT proven by truncation; constant-score calibration
+  = base rate (defect found & fixed during stage: ungrouped isotonic
+  staircase; also DuckDB µs/ns merge-key defect in signal-feature
+  join, found by integration test and fixed).
+- **Integration:** model registry (SQLite `alpha_models`) with
+  training dataset identity + holdout metrics + provenance
+  (first-print revision PIT policy, survivorship composition);
+  `POST /jobs/alpha-train`, `GET /alpha/models[/{id}]`,
+  `GET /alpha/ranking`; session-closed hook alpha-ranks latest
+  signals after `ranking.updated` and emits `alpha.updated`;
+  Screener Alpha panel (train button, model metrics, candidate table
+  with abstention reasons, Mock/UNVERIFIED labelling).
+- **Tests:** alpha unit 20 + integration 4 (seeded Mock 5m training,
+  registry identity, ranking persistence, session hook, API surface).
+- **NOT RUN / BLOCKED / UNVERIFIED:** predictive power UNVERIFIED
+  (mock/synthetic only); live provider behaviour UNVERIFIED (Final
+  Gates); G11 browser E2E BLOCKED (Stage 07); beta push state in
+  DEVELOPMENT_STATUS.json.
+
+## 14. WO-MSP-0002 Stage 05 — B0.5 Backtest & Paper Trading (2026-12-13)
+
+- **Execution model** (`engines/execution.py`, authoritative cost
+  model replacing the Stage 04 alpha placeholder; same defaults:
+  commission 1.5bp/side, sell tax 18bp, slippage 5bp/side): decision
+  on bar `t` close executes at bar `t+1+latency` open; slippage
+  adverse, capped inside the execution bar; participation-rate
+  partial fills; zero-volume (halt) bars never fill; gaps borne at
+  the next open. Hand-computed fill/cost/metric tests (10), including
+  undefined metrics = `null` (win rate/profit factor/Sharpe/Sortino/
+  Calmar/fill rate with no trades or zero variance/drawdown).
+- **Portfolio backtest** (`engines/portfolio_backtest.py`):
+  multi-instrument, equal/score-weighted allocation, max positions,
+  gross exposure + per-position caps at decision and fill time,
+  intraday force-exit vs swing hold, target/stop barriers with
+  conservative same-bar stop-first headline + optimistic sensitivity
+  rerun, corporate actions (split quantity, cash dividend),
+  strategy comparison on identical fixed dataset/config. Equity
+  curve/trades/fills persist with dataset/provider/data-kind/
+  revision/experiment/strategy-version identity
+  (`backtest_fills`, extended `experiment_runs`). Cash identity
+  final = capital + Σ trade PnL verified in every scenario test;
+  no-look-ahead proven by future-mutation test. Stage 01
+  single-instrument engine unchanged in behaviour (its positional
+  inserts were column-named after the schema extension — regression
+  caught and fixed during this stage).
+- **Paper trading** (`engines/paper.py`, internal only): virtual
+  accounts/cash/positions/orders in SQLite (restart recovery tested
+  with a fresh Store), fill simulation on stored bars via the shared
+  execution model, valuation snapshots, risk limits (cash incl.
+  fees, position/exposure caps, no short selling), emergency stop
+  (blocks orders, cancels pending), opt-in auto-trade from alpha
+  candidates with abstention always respected, session-closed hook
+  (`paper.filled` / `paper.orders_created`). **No real order API
+  exists** — code-audit test asserts no order methods/endpoints in
+  providers and no network I/O in the paper engine.
+- **API/UI:** `POST /jobs/portfolio-backtest`,
+  `POST /jobs/backtest-compare`, `GET /backtests[/{run_id}]`,
+  `/paper/accounts...` (CRUD, orders, fills, valuations, process,
+  emergency-stop/resume, auto-trade). Frontend: portfolio panel on
+  Backtest page (metrics incl. `—` for undefined, sensitivity,
+  comparison table), Paper Trading page (account, order form,
+  positions/orders/fills, emergency stop, auto-trade toggle),
+  Mock/UNVERIFIED labelling. Build PASS (JS 184.25 kB / CSS 2.35 kB).
+- **Tests:** execution 10 + portfolio 12 + paper 9 = 31 new.
+  Full regression **429 passed** chunked (398 prior + 31 new; VM
+  tmpfs filled mid-suite once — scale chunk rerun green after
+  cleanup, as in Stage 04). Ruff check + format clean.
+- **NOT RUN / BLOCKED / UNVERIFIED:** profitability UNVERIFIED
+  (mock/synthetic only); live provider behaviour UNVERIFIED (Final
+  Gates); G11 browser E2E BLOCKED (VM sandbox, Stage 07); beta push
+  BLOCKED (see DEVELOPMENT_STATUS.json).
+
+## 15. WO-MSP-0002 Stage 06 — B0.9 Workbench (2026-12-13)
+
+- **Workbench:** 11 screens (Overview, Market, Screener, Strategy,
+  Research, Alpha, Backtest, Paper Trading, Data Manager, Job
+  Manager, Settings) wired to real backend APIs; HD²LAB high-density
+  desktop, single-row toolbar, mobile drawer, sortable/searchable/
+  filterable tables, candle chart zoom/pan/crosshair, job progress +
+  SSE, loading/empty/error states, Mock/Live badge always visible,
+  no unimplemented controls. Frontend visualization/input only.
+- **Settings / credential security:** per-provider enable/disable
+  (disabled blocks collection jobs), capability matrix, credential
+  entry with masking (never echoed), paper mode, rate-limit override
+  reaching the adapter limiter, explicit connection test (only
+  external-auth path; unconfigured/disabled = no network call),
+  Mock/Live active-provider switch (live refused when unconfigured),
+  mock scenario/seed, credential delete/replace. Storage: Fernet
+  (AES-128-CBC + HMAC) ciphertext in SQLite under `MSP_VAULT_KEY` or
+  generated `<data_dir>/.vault_key` (0600); env fallback retained.
+  Tests prove plaintext absent from DB file, API responses, and logs.
+- **Access control:** admin password (env or Settings, PBKDF2 hash)
+  gates all `/api/v1` except health/version/auth; HttpOnly session
+  cookie / Bearer; non-loopback bind without a password refused.
+  Health/status are configuration-state only (no token issuance on
+  poll — Stage 06 correction of the Stage 02 health probe path).
+- **New aggregates:** `GET /overview`, `GET /market/summary`,
+  `POST /research/correlation`, `GET /research/descriptive`,
+  `GET/PUT /schedules` (persisted + live-applied).
+- **API configuration guide:** API_CONFIGURATION_GUIDE.md (official
+  KRX/OpenDART terms verified; KIS/Kiwoom issuance/hosts/limits
+  marked UNVERIFIED pending on-screen confirmation at the gate).
+- **Tests:** 18 new (`test_stage06_settings.py`). Full regression
+  **447 passed** chunked (429 prior + 18 new). Ruff check + format
+  clean. Frontend build PASS (JS 247.08 kB / CSS 6.67 kB).
+- **NOT RUN / BLOCKED / UNVERIFIED:** browser E2E NOT RUN — G11
+  BLOCKED in VM sandbox (Stage 07 approved environment); live
+  provider behaviour UNVERIFIED (Final Gates; connection test with
+  real credentials NOT RUN); profitability UNVERIFIED; beta push
+  BLOCKED (see DEVELOPMENT_STATUS.json).
+
+## 16. WO-MSP-0002 Stage 07 — R1.0 RC (2026-12-13)
+
+Version **1.0.0-rc.1**. Full regression (chunked, VM disk-bound):
+**450 passed** (447 prior + 3 new RC tests in `tests/test_rc_e2e.py`:
+full Mock pipeline E2E collect → evaluate/ranking → alpha train →
+alpha ranking → snapshot/SHA-256 verify → portfolio backtest → paper
+account/order; restart recovery; API contract inventory incl. no
+real-order routes outside `/api/v1/paper/`). Ruff check/format clean.
+Frontend build PASS (JS 247.08 kB / gzip 73.40 kB, CSS 6.67 kB).
+
+Failure injection coverage (existing + RC): provider timeout/auth/
+429/pagination (provider fixture tests + Mock scenarios), queue
+cancel + checkpoint resume (`test_collection.py`), SSE overflow/
+disconnect + job events (`test_api.py`, Stage 01), crash/restart
+recovery (RC restart test; scheduler persistence Stage 01),
+credential non-disclosure + auth gate + Mock/Live isolation
+(`test_stage06_settings.py`), no real order API (code-audit test
+`test_paper.py` + RC route inventory).
+
+### Benchmarks (VM measurements — never Pi 5 numbers)
+
+`backend/scripts/benchmark.py`, synthetic deterministic daily bars,
+250 sessions; backtest leg capped at 100 instruments (reported):
+
+| Instruments | Rows | Ingest | Rows/s | DuckDB | Feature (universe) | Ranking | Backtest | Peak RSS |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 2,500 | 0.10s | 24,444 | <0.1 MB* | 0.02s | <1ms | 9.21s (10) | 213 MB |
+| 100 | 25,000 | 0.38s | 65,136 | <0.1 MB* | 0.15s | <1ms | 38.48s (100) | 310 MB |
+| 500 | 125,000 | 2.24s | 55,898 | 13.4 MB | 0.69s | <1ms | 40.85s (100) | 485 MB |
+| 2,500 | 625,000 | 11.08s | 56,404 | 82.3 MB | 3.58s | 2ms | 39.57s (100) | 1,269 MB |
+
+\* DuckDB file size sampled before checkpoint at small scales (WAL not
+yet folded in); treat as lower bound. API response (TestClient, empty
+DB, 20 samples): health median 6.1ms, overview 7.6ms, providers
+5.2ms, strategies 4.4ms, settings 4.4ms, version 2.9ms. Frontend
+render timing NOT RUN (browser BLOCKED, below).
+
+### R01–R14 verdicts
+
+| ID | Criterion | Verdict | Evidence |
+|---|---|---|---|
+| R01 | B0.1 defects corrected | PASS | Stage 01 F01–F08, §10 |
+| R02 | Provider abstraction/contract | PASS (live UNVERIFIED) | Stage 02, PROVIDER_CONTRACT.md |
+| R03 | Dynamic collection/storage | PASS | Stage 02 collection/snapshot/retention/quality |
+| R04 | Feature/statistical engines | PASS | Stage 03, hand-verified tests |
+| R05 | Regime engine | PASS | Stage 03, no-future-data proven |
+| R06 | Intraday/swing strategies | PASS (profitability UNVERIFIED) | Stage 03, 24 modules, capability-gated |
+| R07 | Alpha/ranking | PASS (predictive power UNVERIFIED) | Stage 04, calibration/abstention |
+| R08 | Point-in-time backtest | PASS | Stage 05, cash identity/no-look-ahead |
+| R09 | Paper trading | PASS | Stage 05, no real order API (audit-tested) |
+| R10 | Workbench | PASS with BLOCKED browser verification | Stage 06 11 screens + build; G11 BLOCKED (below) |
+| R11 | Mock/Live isolation | PASS | Identity on records/API/UI; settings tests |
+| R12 | Full Mock E2E | PASS | RC pipeline E2E test (this section) |
+| R13 | Stability/security | PASS | 450 tests, failure injection, credential vault |
+| R14 | Deployment package | PASS | deploy/ scripts + bundle + DEPLOYMENT_GUIDE §9 |
+
+R15 API configuration, R16 live integration, R17 PO UAT: **NOT RUN**
+(Final Gates, after RC). Mock passes never substitute live.
+
+### NOT RUN / BLOCKED / UNVERIFIED at RC
+
+- **G11 browser E2E (desktop+mobile visual): BLOCKED** — VM sandboxed
+  browser cannot reach loopback; Chromium download policy-blocked.
+  Local closure package: `docs/G11_LOCAL_CLOSURE.md` (Playwright spec
+  covers all 11 screens desktop+mobile). Never faked as PASS.
+- Live provider auth/behaviour: **UNVERIFIED** (no credentials until
+  Final API Configuration Gate).
+- Profitability / predictive power: **UNVERIFIED** (Mock/synthetic).
+- Pi 5 performance: **UNVERIFIED** (VM numbers only).
+- Beta push: see RELEASE_MANIFEST.json (approval-expiry BLOCKED
+  history; remote beta remains B0.1 baseline until approved push).

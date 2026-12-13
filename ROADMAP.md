@@ -37,7 +37,17 @@ updates · G11 desktop/mobile UI verification · G12 failure/cancel/duplicate
 handling · G13 CPU/RAM/storage usage measured.
 Unexecuted verification is never reported as PASS.
 
-## After B0.1 (not committed; PO decides)
+## WO-MSP-0002 — Autonomous development to R1.0 (2026-12-12)
+
+Stage 01 B0.1 Correction (F01–F08) ✓ → Stage 02 B0.2 Data Platform ✓ →
+Stage 03 B0.3 Quant Research ✓ → Stage 04 B0.4 Alpha ✓ → Stage 05 B0.5
+Backtest & Paper Trading ✓ → Stage 06 B0.9 Workbench ✓ → Stage 07 R1.0 RC ✓ (R01–R14; G11 browser
+E2E BLOCKED in VM with local closure package; live UNVERIFIED).
+No intermediate PO gates; API keys are requested only at the Final API
+Configuration Gate after RC. Mock-first with real engines; mock results are
+never real performance; no real-account orders.
+
+## After B0.1 (superseded by WO-MSP-0002 above)
 
 - **B0.2** — One real provider adapter (KIS or Kiwoom) behind credentials,
   only after provider terms, rate limits, and cost are confirmed; live-data
@@ -53,3 +63,12 @@ Unexecuted verification is never reported as PASS.
 Real automated trading, real-account orders, return guarantees, large ML/DL,
 all 24 strategies, LLM investment decisions, unauthorized production
 deployment, unauthorized redistribution of real market data.
+
+## After RC (Final Gates, PO intervention)
+
+R15 Final API Configuration Gate (PO enters provider credentials via the
+Settings UI — see API_CONFIGURATION_GUIDE.md) → R16 Live Integration Gate
+(adapter verification against real APIs; no real orders; connection alone
+never passes profitability) → R17 PO UAT (UAT_CHECKLIST.md). No formal
+R1.0 RELEASE declaration before PO UAT approval. No production deployment
+before PO approval.

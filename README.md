@@ -1,4 +1,4 @@
-# MSPilot0001 — KRX Quantitative Analysis Server · PoC B0.1
+# MSPilot0001 — KRX Quantitative Analysis Server · R1.0 RC
 
 Server-based financial analysis platform for Korean stock market (KRX) time-series data:
 collection, storage, analysis, strategy research, and backtesting.
@@ -9,10 +9,33 @@ advice, and no score produced here is a probability of profit.
 
 - Project family: **MSPilot** (HD²LAB)
 - Project identifier: **MSPilot0001** (first project of the MS family)
-- Work order: **WO-MSP-0001** (HD²LAB PO)
-- Status: **PoC B0.1 — Gate A approved 2026-12-11 12:44 KST; TASK-02–07 complete.**
-  Gate B verification: PARTIAL PASS (12/13 gates PASS; G11 desktop/mobile browser
-  verification BLOCKED by the VM environment — see QA_REPORT.md).
+- Work orders: **WO-MSP-0001** (PoC B0.1, Gate B PARTIAL PASS 12/13, G11
+  BLOCKED by VM environment) → **WO-MSP-0002** Master Work Order (autonomous
+  development to R1.0; PO intervention only at Final API Configuration Gate + UAT).
+- Status: **R1.0 Release Candidate** (WO-MSP-0002 Stage 07; R01–R14 — see RELEASE_MANIFEST.json / QA_REPORT.md §16) —
+  11-screen workbench (Overview/Market/Screener/Strategy/Research/
+  Alpha/Backtest/Paper Trading/Data Manager/Job Manager/Settings),
+  Settings API-configuration UI with server-side Fernet-encrypted
+  credential vault, admin auth gate, Mock/Live switch; on top of
+  Stage 01–05: provider contract + KIS/Kiwoom/KRX/OpenDART adapters
+  (official-spec implementations, Mock-Transport verified, **live
+  UNVERIFIED** — no credentials until the Final API Configuration
+  Gate, see API_CONFIGURATION_GUIDE.md), Mock scenarios,
+  backfill/incremental/scheduled/event-driven collection with
+  checkpoint/resume, revision management, snapshots, retention, quality
+  management; 15 indicators, statistical + regime engines, 24-strategy
+  library; alpha engine (feature selection, labels, calibrated
+  probability, expected return/risk, ranking, abstention) with model
+  registry; portfolio backtest (allocation/caps/barriers/corporate
+  actions/comparison) + internal paper trading (virtual accounts,
+  risk limits, emergency stop; **no real order API**).
+  Predictive power/profitability **UNVERIFIED** (mock only).
+  Browser E2E **BLOCKED** in the dev VM (G11; local closure package: docs/G11_LOCAL_CLOSURE.md).
+  Stage 01 F01–F08 corrections included. See PROVIDER_CONTRACT.md,
+  STRATEGY_CATALOG.md, VALIDATION_POLICY.md, QA_REPORT.md §10–§16,
+  DEVELOPMENT_STATUS.json.
+  Beta HEAD `d5ed258f`; stage commits are local until the beta push
+  permission is resolved.
 - Execution branch: `beta`
 
 ## Stack
@@ -39,7 +62,8 @@ Dependencies are added only when a real need is proven.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — target architecture, components, runtime and storage design
 - [DATA_CONTRACT.md](DATA_CONTRACT.md) — common market-data contract and storage schema
 - [ROADMAP.md](ROADMAP.md) — TASK-01–07, Gate A / Gate B, B0.1 scope
-- [QA_REPORT.md](QA_REPORT.md) — Gate B verification report (per-gate G01–G13 results)
+- [QA_REPORT.md](QA_REPORT.md) — Gate B report (G01–G13) + Stage 01 correction record (§10)
+- [DEVELOPMENT_STATUS.json](DEVELOPMENT_STATUS.json) — WO-MSP-0002 stage/defect status
 - [API_SPEC.md](API_SPEC.md) — REST + SSE API specification
 - [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — install, run, systemd, operations
 - [docs/GATE_A_PACKAGE.md](docs/GATE_A_PACKAGE.md) — Gate A submission package

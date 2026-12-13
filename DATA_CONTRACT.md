@@ -112,3 +112,37 @@ Execution reflects tick size, latency, order type, spread/slippage,
 participation, partial fills, halts, price limits, and auction rules.
 Metrics: cumulative return, expected return per trade, win rate, profit
 factor, maximum drawdown, trade count, trading costs, equity curve.
+
+## 6. Stage 02 data platform (B0.2)
+
+- **Coverage:** instrument master (+ ISIN, listing/delisting/market-transfer
+  history via master diff), daily/1m/5m/weekly bars, volume/turnover,
+  market/sector indices, investor flow (where supported), financials +
+  disclosures (OpenDART, point-in-time by filing receipt date), corporate
+  actions. Unsupported provider capabilities are explicit — see
+  PROVIDER_CONTRACT.md capability matrix.
+- **Tables (DuckDB):** `instrument_history`, `index_bars`, `investor_flows`,
+  `financial_statements`, `disclosures`, `corporate_actions` join
+  `instruments` (now with listed/delisted dates, par value, listed shares,
+  provider, data_kind) and `price_bars`. SQLite adds `collection_runs`,
+  `collection_checkpoints`; `datasets` records provider/data_kind.
+- **Collection:** historical backfill (checkpoint per
+  provider/instrument/interval/day, resume skips completed units),
+  incremental update from latest stored bar, scheduled daily collection
+  (persisted schedules), event-driven collection (`collection.trigger`).
+  Cancellation is cooperative; interrupted runs resume from checkpoints.
+- **Dedup/revision:** identical content is a no-op; a republication with
+  changed content becomes the next revision — history is never overwritten,
+  and point-in-time queries select the highest revision available by the
+  decision time.
+- **Quality:** validation is fail-closed (whole batch withheld);
+  missing/duplicate bars and >30% price jumps are recorded as quality
+  issues, never silently interpolated or dropped.
+- **Snapshots:** immutable Parquet + SHA-256, verified on load; provenance
+  (provider, data_kind) recorded per dataset.
+- **Retention:** intraday bars kept `MSP_RETENTION_INTRADAY_DAYS`
+  (default 400), daily/weekly kept forever unless
+  `MSP_RETENTION_DAILY_DAYS` is set. Snapshots are never retention-deleted.
+- **Point-in-time:** KRX daily bars become available next day 08:00 KST;
+  financials become available on filing receipt date. Decision-time
+  queries must respect `available_ts`.

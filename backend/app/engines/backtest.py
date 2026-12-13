@@ -29,7 +29,8 @@ import numpy as np
 import pandas as pd
 
 from ..jsonutil import dumps as safe_dumps
-from .strategies import STRATEGIES
+from .strategies import STRATEGIES, ExecutionPolicy, evaluate_strategy, get_policy
+from .strategy_library import LIBRARY
 
 logger = logging.getLogger(__name__)
 
@@ -49,22 +50,38 @@ class BacktestEngine:
         slippage_bp: float = 5.0,
         initial_capital: float = 10_000_000.0,
         params: dict | None = None,
+        policy: str | ExecutionPolicy = "swing",
+        cancel_flag=None,
     ) -> dict:
         """Run a backtest on a chronological daily-bar frame.
 
         ``bars`` must be the fixed dataset (already point-in-time valid).
         The signal at bar ``i`` is executed at bar ``i+1`` open.
         """
-        strategy = STRATEGIES.get(strategy_id)
+        strategy = STRATEGIES.get(strategy_id) or LIBRARY.get(strategy_id)
         if strategy is None:
             raise ValueError(f"unknown strategy: {strategy_id}")
-        if bars is None or len(bars) < 61:
-            raise ValueError("backtest needs at least 61 daily bars")
+        policy = get_policy(policy) if isinstance(policy, str) else policy
+        merged_params = {**policy.strategy_params.get(strategy_id, {}), **(params or {})}
+        min_bars = policy.ma_long + 1
+        if bars is None or len(bars) < min_bars:
+            raise ValueError(
+                f"backtest needs at least {min_bars} {policy.interval} bars "
+                f"for policy {policy.name}"
+            )
         bars = bars.sort_values("bar_start").reset_index(drop=True)
         close = pd.to_numeric(bars["close"], errors="coerce").astype(float).to_numpy()
         opens = pd.to_numeric(bars["open"], errors="coerce").astype(float).to_numpy()
         bar_starts = bars["bar_start"].tolist()
 
+        # Experiment identity: capital, parameters, policy, and the actual
+        # data content all distinguish runs (Stage 01 additional checks).
+        data_hash = hashlib.sha256(
+            pd.util.hash_pandas_object(
+                bars[["bar_start", "open", "high", "low", "close", "volume"]],
+                index=False,
+            ).values.tobytes()
+        ).hexdigest()
         run_id = hashlib.sha256(
             json.dumps(
                 {
@@ -72,19 +89,26 @@ class BacktestEngine:
                     "version": strategy.version,
                     "instrument": instrument_id,
                     "dataset": dataset_id,
+                    "data_hash": data_hash,
                     "seed": seed,
                     "fee": fee_rate,
                     "slippage_bp": slippage_bp,
+                    "initial_capital": initial_capital,
+                    "params": merged_params,
+                    "policy": policy.name,
+                    "interval": policy.interval,
                     "bars": len(bars),
                     "first_bar": str(bar_starts[0]),
                     "last_bar": str(bar_starts[-1]),
                 },
                 sort_keys=True,
+                default=str,
             ).encode()
         ).hexdigest()[:16]
 
         from .features import compute_features
 
+        cash = initial_capital
         equity = initial_capital
         equity_curve: list[dict] = [{"ts": str(bar_starts[0]), "equity": equity}]
         trades: list[dict] = []
@@ -94,58 +118,99 @@ class BacktestEngine:
         total_fees = 0.0
 
         # Decision at bar i uses bars[0..i] only (closed bars), executed at i+1 open.
-        for i in range(60, len(bars) - 1):
+        for i in range(policy.ma_long, len(bars) - 1):
+            if cancel_flag is not None and cancel_flag.is_set():
+                # Cancelled mid-run: persist nothing partial as final.
+                return {"cancelled": True, "run_id": run_id}
             window = bars.iloc[: i + 1]
-            try:
-                feats = compute_features(window, bar_starts[i])
-            except Exception:  # one bad bar must not abort the backtest
-                logger.exception("feature computation failed at bar %d, skipping", i)
-                continue
-            signal, _score, _why = strategy.evaluate(feats, params)
+            if strategy_id in LIBRARY:
+                # Stage 03 library strategies evaluate on the same PIT
+                # window; capability-gated ones withhold (no aux data in
+                # a fixed-dataset backtest unless Stage 05 supplies it).
+                result = evaluate_strategy(
+                    strategy_id,
+                    window,
+                    bar_starts[i],
+                    dataset_id,
+                    instrument_id,
+                    params=merged_params,
+                    policy=policy,
+                    capabilities=frozenset({"historical_bars", "intraday_bars"}),
+                )
+                signal = result.signal
+            else:
+                try:
+                    feats = compute_features(
+                        window,
+                        bar_starts[i],
+                        ma_short=policy.ma_short,
+                        ma_long=policy.ma_long,
+                    )
+                except Exception:  # one bad bar must not abort the backtest
+                    logger.exception("feature computation failed at bar %d, skipping", i)
+                    continue
+                signal, _score, _why = strategy.evaluate(feats, merged_params)
             next_open = opens[i + 1]
             next_ts = bar_starts[i + 1]
             slip = slippage_bp / 10000.0
-            if signal == "BUY" and position is None:
+            # Intraday policy: never hold overnight — force-exit at the
+            # last bar of the session (next bar belongs to a new day).
+            session_end = policy.force_exit_session_end and (
+                str(next_ts)[:10] != str(bar_starts[i])[:10]
+            )
+            if signal == "BUY" and position is None and not session_end:
                 fill = next_open * (1 + slip)
-                fee = fill * fee_rate
-                qty = int((equity - fee) // fill)
+                # F02: affordable quantity includes the buy commission on
+                # the full notional: qty*fill*(1+fee_rate) <= cash.
+                qty = int(cash // (fill * (1 + fee_rate)))
                 if qty <= 0:
                     continue
-                cost = qty * fill + fee
+                buy_fee = qty * fill * fee_rate
+                cost = qty * fill + buy_fee
+                cash -= cost
                 position = {
                     "entry_ts": next_ts,
                     "entry_price": fill,
                     "quantity": qty,
                     "cost": cost,
+                    "buy_fee": buy_fee,
                 }
-                total_fees += fee
-            elif signal == "SELL" and position is not None:
-                fill = next_open * (1 - slip)
-                fee = fill * position["quantity"] * fee_rate
-                proceeds = position["quantity"] * fill - fee
+                total_fees += buy_fee
+            elif position is not None and (signal == "SELL" or session_end):
+                # Session-end force-exit fills at this session's last close;
+                # a strategy SELL fills at the next bar's open.
+                fill = close[i] * (1 - slip) if session_end else next_open * (1 - slip)
+                exit_ts = bar_starts[i] if session_end else next_ts
+                sell_fee = fill * position["quantity"] * fee_rate
+                proceeds = position["quantity"] * fill - sell_fee
                 pnl = proceeds - position["cost"]
-                total_fees += fee
+                total_fees += sell_fee
+                cash += proceeds
                 trades.append(
                     {
                         "instrument_id": instrument_id,
                         "side": "LONG",
                         "entry_ts": str(position["entry_ts"]),
                         "entry_price": round(position["entry_price"], 2),
-                        "exit_ts": str(next_ts),
+                        "exit_ts": str(exit_ts),
                         "exit_price": round(fill, 2),
                         "quantity": position["quantity"],
-                        "fee": round(fee, 2),
-                        "slippage": round(position["quantity"] * next_open * slip, 2),
+                        "buy_fee": round(position["buy_fee"], 2),
+                        "sell_fee": round(sell_fee, 2),
+                        "fee": round(position["buy_fee"] + sell_fee, 2),
+                        "slippage": round(
+                            position["quantity"] * (close[i] if session_end else next_open) * slip,
+                            2,
+                        ),
                         "pnl": round(pnl, 2),
                         "return_pct": round(pnl / position["cost"], 6),
                     }
                 )
-                equity = equity - position["cost"] + proceeds
                 position = None
-            # Equity marked at each close while in a position.
-            mark = equity
+            # Equity = cash + position marked at close.
+            mark = cash
             if position is not None:
-                mark = equity - position["cost"] + position["quantity"] * close[i + 1]
+                mark = cash + position["quantity"] * close[i + 1]
             peak = max(peak, mark)
             if peak > 0:
                 max_dd = max(max_dd, (peak - mark) / peak)
@@ -158,6 +223,7 @@ class BacktestEngine:
             proceeds = position["quantity"] * fill - fee
             pnl = proceeds - position["cost"]
             total_fees += fee
+            cash += proceeds
             trades.append(
                 {
                     "instrument_id": instrument_id,
@@ -167,15 +233,19 @@ class BacktestEngine:
                     "exit_ts": str(bar_starts[-1]),
                     "exit_price": round(fill, 2),
                     "quantity": position["quantity"],
-                    "fee": round(fee, 2),
+                    "buy_fee": round(position["buy_fee"], 2),
+                    "sell_fee": round(fee, 2),
+                    "fee": round(position["buy_fee"] + fee, 2),
                     "slippage": round(position["quantity"] * close[-1] * slip, 2),
                     "pnl": round(pnl, 2),
                     "return_pct": round(pnl / position["cost"], 6),
                 }
             )
-            equity = equity - position["cost"] + proceeds
+            equity = cash
             equity_curve.append({"ts": str(bar_starts[-1]), "equity": round(equity, 2)})
 
+        if position is None:
+            equity = cash
         wins = [t for t in trades if t["pnl"] > 0]
         losses = [t for t in trades if t["pnl"] <= 0]
         gross_profit = sum(t["pnl"] for t in wins)
@@ -206,10 +276,16 @@ class BacktestEngine:
             "trading_costs": round(total_fees, 2),
             "equity_curve": equity_curve,
             "trades": trades,
+            "policy": policy.name,
+            "interval": policy.interval,
+            "data_hash": data_hash,
             "config": {
                 "fee_rate": fee_rate,
                 "slippage_bp": slippage_bp,
-                "params": params or {},
+                "params": merged_params,
+                "policy": policy.name,
+                "interval": policy.interval,
+                "initial_capital": initial_capital,
                 "bars": len(bars),
             },
         }
@@ -238,13 +314,16 @@ class BacktestEngine:
         ]
         if rows:
             self.store.executemany_duck(
-                """INSERT OR REPLACE INTO backtest_trades VALUES
-                   (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT OR REPLACE INTO backtest_trades
+                   (run_id, trade_id, instrument_id, side, entry_ts, entry_price,
+                    exit_ts, exit_price, quantity, fee, slippage, pnl, return_pct)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 rows,
             )
         eq_rows = [[run_id, e["ts"], e["equity"]] for e in result["equity_curve"]]
         self.store.executemany_duck(
-            "INSERT OR REPLACE INTO backtest_equity VALUES (?, ?, ?)", eq_rows
+            "INSERT OR REPLACE INTO backtest_equity (run_id, ts, equity) VALUES (?, ?, ?)",
+            eq_rows,
         )
         self.store.meta_execute(
             """INSERT OR REPLACE INTO experiment_runs

@@ -74,7 +74,19 @@ def main() -> int:
         for r in top:
             print(f"  #{r['rank']} {r['instrument_id']} {r['signal']} score {r['score']}")
 
-    # Backtests on the full daily window.
+    # Fixed dataset snapshot FIRST (F01): backtests read only this snapshot.
+    snap = services.data_engine.snapshot_dataset(
+        dataset_id,
+        "mock",
+        "SELECT * FROM price_bars WHERE interval = '1d' AND provider = 'mock' "
+        f"AND bar_start >= DATE '{days[0].isoformat()}' "
+        f"AND bar_start < DATE '{days[-1].isoformat()}' + INTERVAL 1 DAY",
+        code_version="mspilot-0.1.0",
+        seed=42,
+    )
+    print(f"Snapshot {snap['dataset_id']}: {snap['rows']} rows, sha256 {snap['sha256'][:16]}…")
+
+    # Backtests on the fixed snapshot dataset.
     for strategy_id in ("momentum", "mean_reversion"):
         result = services.job_backtest(
             f"seed-bt-{strategy_id}",
@@ -95,14 +107,6 @@ def main() -> int:
             f"max_dd {result['max_drawdown']:.2%} costs {result['trading_costs']}"
         )
 
-    snap = services.data_engine.snapshot_dataset(
-        dataset_id,
-        "mock",
-        "SELECT * FROM price_bars WHERE interval = '1d'",
-        code_version="mspilot-0.1.0",
-        seed=42,
-    )
-    print(f"Snapshot {snap['dataset_id']}: {snap['rows']} rows, sha256 {snap['sha256'][:16]}…")
     print("OK")
     services.store.close()
     return 0

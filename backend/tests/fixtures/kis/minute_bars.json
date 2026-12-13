@@ -1,0 +1,130 @@
+{
+  "rt_cd": "0",
+  "msg_cd": "MCA00000",
+  "msg1": "정상처리 되었습니다.",
+  "output1": {
+    "stck_prpr": "71100"
+  },
+  "output2": [
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "091100",
+      "stck_prpr": "71100",
+      "stck_oprc": "71050",
+      "stck_hgpr": "71180",
+      "stck_lwpr": "71010",
+      "cntg_vol": "1110",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "091000",
+      "stck_prpr": "71000",
+      "stck_oprc": "70950",
+      "stck_hgpr": "71080",
+      "stck_lwpr": "70910",
+      "cntg_vol": "1100",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090900",
+      "stck_prpr": "70900",
+      "stck_oprc": "70850",
+      "stck_hgpr": "70980",
+      "stck_lwpr": "70810",
+      "cntg_vol": "1090",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090800",
+      "stck_prpr": "70800",
+      "stck_oprc": "70750",
+      "stck_hgpr": "70880",
+      "stck_lwpr": "70710",
+      "cntg_vol": "1080",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090700",
+      "stck_prpr": "70700",
+      "stck_oprc": "70650",
+      "stck_hgpr": "70780",
+      "stck_lwpr": "70610",
+      "cntg_vol": "1070",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090600",
+      "stck_prpr": "70600",
+      "stck_oprc": "70550",
+      "stck_hgpr": "70680",
+      "stck_lwpr": "70510",
+      "cntg_vol": "1060",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090500",
+      "stck_prpr": "70500",
+      "stck_oprc": "70450",
+      "stck_hgpr": "70580",
+      "stck_lwpr": "70410",
+      "cntg_vol": "1050",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090400",
+      "stck_prpr": "70400",
+      "stck_oprc": "70350",
+      "stck_hgpr": "70480",
+      "stck_lwpr": "70310",
+      "cntg_vol": "1040",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090300",
+      "stck_prpr": "70300",
+      "stck_oprc": "70250",
+      "stck_hgpr": "70380",
+      "stck_lwpr": "70210",
+      "cntg_vol": "1030",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090200",
+      "stck_prpr": "70200",
+      "stck_oprc": "70150",
+      "stck_hgpr": "70280",
+      "stck_lwpr": "70110",
+      "cntg_vol": "1020",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090100",
+      "stck_prpr": "70100",
+      "stck_oprc": "70050",
+      "stck_hgpr": "70180",
+      "stck_lwpr": "70010",
+      "cntg_vol": "1010",
+      "acml_tr_pbmn": "0"
+    },
+    {
+      "stck_bsop_date": "20261211",
+      "stck_cntg_hour": "090000",
+      "stck_prpr": "70000",
+      "stck_oprc": "69950",
+      "stck_hgpr": "70080",
+      "stck_lwpr": "69910",
+      "cntg_vol": "1000",
+      "acml_tr_pbmn": "0"
+    }
+  ]
+}

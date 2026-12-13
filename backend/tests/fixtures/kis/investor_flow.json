@@ -1,0 +1,27 @@
+{
+  "rt_cd": "0",
+  "msg_cd": "MCA00000",
+  "msg1": "정상처리 되었습니다.",
+  "output": [
+    {
+      "stck_bsop_date": "20261211",
+      "stck_clpr": "71500",
+      "prsn_ntby_qty": "-150000",
+      "frgn_ntby_qty": "200000",
+      "orgn_ntby_qty": "-50000",
+      "prsn_ntby_tr_pbmn": "-10725",
+      "frgn_ntby_tr_pbmn": "14300",
+      "orgn_ntby_tr_pbmn": "-3575"
+    },
+    {
+      "stck_bsop_date": "20261210",
+      "stck_clpr": "71000",
+      "prsn_ntby_qty": "80000",
+      "frgn_ntby_qty": "-60000",
+      "orgn_ntby_qty": "-20000",
+      "prsn_ntby_tr_pbmn": "5680",
+      "frgn_ntby_tr_pbmn": "-4260",
+      "orgn_ntby_tr_pbmn": "-1420"
+    }
+  ]
+}

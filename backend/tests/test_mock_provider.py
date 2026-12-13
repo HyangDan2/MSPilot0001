@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.models import MOCK_UNIVERSE
+from app.providers.mock import MOCK_INSTRUMENTS as MOCK_UNIVERSE
 
 
 def test_minute_bars_shape_and_determinism(mock_provider):

@@ -1,0 +1,28 @@
+{
+  "rt_cd": "0",
+  "msg_cd": "MCA00000",
+  "msg1": "정상처리 되었습니다.",
+  "output1": {
+    "bstp_nmix_prpr": "2650.25"
+  },
+  "output2": [
+    {
+      "stck_bsop_date": "20261211",
+      "bstp_nmix_oprc": "2640.10",
+      "bstp_nmix_hgpr": "2660.00",
+      "bstp_nmix_lwpr": "2635.50",
+      "bstp_nmix_prpr": "2650.25",
+      "acml_vol": "350000000",
+      "acml_tr_pbmn": "9500000000000"
+    },
+    {
+      "stck_bsop_date": "20261210",
+      "bstp_nmix_oprc": "2620.00",
+      "bstp_nmix_hgpr": "2645.00",
+      "bstp_nmix_lwpr": "2610.00",
+      "bstp_nmix_prpr": "2640.10",
+      "acml_vol": "330000000",
+      "acml_tr_pbmn": "9000000000000"
+    }
+  ]
+}
