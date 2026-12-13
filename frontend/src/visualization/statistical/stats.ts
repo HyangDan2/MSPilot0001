@@ -1,7 +1,7 @@
 // Statistical chart builders. Inputs are API payloads (Statistical Engine
 // output); this file only lays them out.
 import { axisCommon, C, PALETTE, REGIME_COLORS, upDown, type Convention } from "../core/theme";
-import { kstDate } from "../core/time";
+import { kstBarLabel, kstDate } from "../core/time";
 
 const pct = (v: number | null | undefined, d = 2) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);
 
@@ -129,8 +129,8 @@ export function scatterOption(points: ScatterPoint[], o: { xName: string; yName:
 }
 
 /** Regime per bar as a coloured strip + close line. */
-export function regimeTimelineOption(r: { timestamps: string[]; regime: string[]; close: (number | null)[]; realized_vol: (number | null)[] }) {
-  const x = r.timestamps.map(kstDate);
+export function regimeTimelineOption(r: { timestamps: string[]; regime: string[]; close: (number | null)[]; realized_vol: (number | null)[]; interval?: string }) {
+  const x = r.timestamps.map((t) => (r.interval ? kstBarLabel(t, r.interval) : kstDate(t)));
   const kinds = Object.keys(REGIME_COLORS);
   return {
     legend: { top: 0, textStyle: { fontSize: 10 }, data: ["close", "realized_vol"] },
@@ -174,8 +174,8 @@ export function regimeTimelineOption(r: { timestamps: string[]; regime: string[]
 }
 
 /** Simple line over time (KST date labels). */
-export function lineOption(timestamps: string[], lines: { name: string; data: (number | null)[]; color?: string; area?: boolean }[], o: { unit: string; fmt: (v: number) => string }) {
-  const x = timestamps.map(kstDate);
+export function lineOption(timestamps: string[], lines: { name: string; data: (number | null)[]; color?: string; area?: boolean }[], o: { unit: string; fmt: (v: number) => string; interval?: string }) {
+  const x = timestamps.map((t) => (o.interval ? kstBarLabel(t, o.interval) : kstDate(t)));
   return {
     legend: lines.length > 1 ? { top: 0, textStyle: { fontSize: 10 } } : undefined,
     tooltip: { trigger: "axis", valueFormatter: (v: any) => (v === null || v === undefined ? "—" : o.fmt(v)) },
@@ -235,5 +235,29 @@ export function gridHeatmapOption(xCats: string[], yCats: string[], cells: [numb
     yAxis: { type: "category", data: yCats, splitArea: { show: true }, axisLabel: { fontSize: 10 } },
     visualMap: { show: o.visual !== false, min: o.min, max: o.max, calculable: true, orient: "vertical", right: 0, top: "middle", itemHeight: 100, inRange: { color: o.colors }, textStyle: { fontSize: 10 }, formatter: (v: number) => o.fmt(v) },
     series: [{ type: "heatmap", data: cells.map(([x, y, v]) => [x, y, v === null ? "-" : v]), label: { show: !!o.label, fontSize: 9, formatter: (p: any) => (p.value[2] === "-" ? "" : o.fmt(p.value[2])) } }],
+  };
+}
+
+/** Reliability diagram from the engine's calibration_curve bins: mean
+ * predicted probability vs observed frequency; empty bins are skipped. */
+export function calibrationOption(curve: { bin_low: number; bin_high: number; count: number; mean_predicted: number | null; observed_frequency: number | null }[]) {
+  const pts = curve.filter((b) => b.count > 0 && b.mean_predicted !== null && b.observed_frequency !== null);
+  return {
+    legend: { top: 0, textStyle: { fontSize: 10 } },
+    tooltip: { trigger: "item", formatter: (p: any) => (p.seriesName === "perfect calibration" ? "y = x" : `predicted ${pct(p.value[0], 1)}<br/>observed ${pct(p.value[1], 1)}<br/>n = ${p.value[2]}`) },
+    grid: { left: 52, right: 16, top: 28, bottom: 40 },
+    xAxis: { type: "value", min: 0, max: 1, name: "mean predicted", nameLocation: "middle", nameGap: 24, ...axisCommon(), axisLabel: { color: C.muted, fontSize: 10, formatter: (v: number) => pct(v, 0) } },
+    yAxis: { type: "value", min: 0, max: 1, name: "observed", ...axisCommon(), axisLabel: { color: C.muted, fontSize: 10, formatter: (v: number) => pct(v, 0) }, nameTextStyle: { fontSize: 10, color: C.muted } },
+    series: [
+      { name: "perfect calibration", type: "line", symbol: "none", data: [[0, 0], [1, 1]], lineStyle: { type: "dashed", color: C.muted, width: 1 } },
+      {
+        name: "holdout bins",
+        type: "line",
+        data: pts.map((b) => [b.mean_predicted, b.observed_frequency, b.count]),
+        symbolSize: (v: any) => Math.max(6, Math.min(22, 4 + Math.sqrt(v[2]) * 2)),
+        lineStyle: { color: PALETTE[0] },
+        itemStyle: { color: PALETTE[0] },
+      },
+    ],
   };
 }
