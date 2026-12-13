@@ -344,8 +344,8 @@ export const api = {
     get<any>(`/api/v1/backtests/${enc(runId)}/benchmark`, signal),
   paperAnalytics: (id: string, signal?: AbortSignal) =>
     get<any>(`/api/v1/paper/accounts/${enc(id)}/analytics`, signal),
-  dailyCounts: (interval: string, days = 60, signal?: AbortSignal) =>
-    get<any>(`/api/v1/data/daily-counts?interval=${enc(interval)}&days=${days}`, signal),
+  dailyCounts: (interval: string, days = 60, signal?: AbortSignal, provider?: string) =>
+    get<any>(`/api/v1/data/daily-counts?interval=${enc(interval)}&days=${days}${provider ? `&provider=${enc(provider)}` : ""}`, signal),
 
   strategies: () => get<StrategyInfo[]>("/api/v1/strategies"),
   ranking: (strategyId: string) =>
