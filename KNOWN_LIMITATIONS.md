@@ -146,3 +146,29 @@
 - Beta push of Stages 01–07 is BLOCKED on approval expiry (remote
   beta remains the B0.1 baseline until a push is approved); local
   commit SHAs in RELEASE_MANIFEST.json are the traceable record.
+
+## R1.0 RC.2 Workbench visualization (WO-MSP-0003)
+
+- **Dark theme not implemented**; the HD²LAB light theme is the only theme.
+- **Data completeness % is not computed**: there is no exchange trading
+  calendar in the system, so Data Manager shows raw stored-bar counts per
+  day and labels absent cells as "no stored bar", not "missing day".
+- **Job start time is not recorded** (jobs store `created_at` and
+  `updated_at` only). Job timeline bars are submit → finish and include
+  queue wait; running jobs are drawn as point markers.
+- **Collection throughput (rows/s) is not shown**: collection jobs do not
+  report row counts per second.
+- **Parameter-sensitivity chart not built**: the engine has no parameter-grid
+  job, and a sensitivity view from fewer than two runs would be invented.
+- **UI timings at 100 / 500 / 2,500 instruments NOT RUN**: the Mock universe
+  has 10 instruments. Only the 10-instrument timings measured by the CI
+  browser run are reported.
+- **Browser E2E runs on the GitHub Actions runner** (Chromium installed by
+  Playwright there). The dev VM still has no browser; screenshots come from
+  the CI artifact `e2e-evidence`.
+- **ECharts chunk is ~740 kB raw / ~247 kB gzip**; it is loaded once and
+  shared by all chart pages (Vite reports a >500 kB chunk warning for it).
+- Breadth and sector charts use the **stored sample universe**, not the whole
+  market; the frames say so.
+- gh-pages (if published) is a static preview without a server; the real UI
+  is the one served by the FastAPI backend from `frontend/dist`.

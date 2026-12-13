@@ -30,6 +30,7 @@ export function BacktestPage() {
   const inst = useInstruments();
   const strategies = useQuery("strategies", () => api.strategies());
   const runs = useQuery("backtest-runs", () => api.backtestRuns(), { refreshOn: ["backtest.completed", "job.completed"] });
+  const datasets = useQuery("datasets", () => api.datasets(), { refreshOn: ["job.completed"] });
   const runList: any[] = runs.data ?? [];
   const [runId, setRunId] = useState("");
   const [cmpIds, setCmpIds] = useState<string[]>([]);
@@ -296,7 +297,7 @@ export function BacktestPage() {
 
       {formOpen && (
         <DetailDrawer title="New backtest" onClose={() => setFormOpen(false)}>
-          <BacktestForms strategies={strategies.data ?? []} instruments={inst.data ?? []} defaults={{ instrument: sel.instrument, strategy: sel.strategy }} onDone={reloadAfter} onPick={(p) => set(p)} />
+          <BacktestForms strategies={strategies.data ?? []} instruments={inst.data ?? []} datasets={datasets.data ?? []} defaults={{ instrument: sel.instrument, strategy: sel.strategy, dataset: sel.dataset }} onDone={reloadAfter} onPick={(p) => set(p)} />
         </DetailDrawer>
       )}
     </div>
@@ -307,13 +308,15 @@ export function BacktestPage() {
 function BacktestForms({
   strategies,
   instruments,
+  datasets,
   defaults,
   onDone,
   onPick,
 }: {
   strategies: any[];
   instruments: any[];
-  defaults: { instrument: string; strategy: string };
+  datasets: any[];
+  defaults: { instrument: string; strategy: string; dataset?: string };
   onDone: (runId?: string) => void;
   onPick: (p: { instrument?: string; strategy?: string }) => void;
 }) {
@@ -321,7 +324,13 @@ function BacktestForms({
   const [instrument, setInstrument] = useState(defaults.instrument);
   const [start, setStart] = useState("2026-09-01");
   const [end, setEnd] = useState("2026-12-04");
-  const [datasetId, setDatasetId] = useState("");
+  // Backtests read only a fixed snapshot. Default to the workspace dataset,
+  // else the newest stored snapshot, so the form works out of the box.
+  const newestDs = [...datasets].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]?.dataset_id ?? "";
+  const [datasetId, setDatasetId] = useState(defaults.dataset || newestDs);
+  useEffect(() => {
+    if (!datasetId && newestDs) setDatasetId(newestDs);
+  }, [newestDs]); // eslint-disable-line react-hooks/exhaustive-deps
   const [policy, setPolicy] = useState("swing");
   const [fee, setFee] = useState("0.015");
   const [slippage, setSlippage] = useState("5");
@@ -381,7 +390,14 @@ function BacktestForms({
         <label>
           To <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <input placeholder="fixed dataset_id (snapshot)" value={datasetId} onChange={(e) => setDatasetId(e.target.value)} style={{ width: 200 }} />
+        <select value={datasetId} onChange={(e) => setDatasetId(e.target.value)} aria-label="dataset" data-testid="backtest-dataset" style={{ maxWidth: 260 }}>
+          <option value="">dataset derived from window</option>
+          {datasets.map((d) => (
+            <option key={d.dataset_id} value={d.dataset_id}>
+              {d.dataset_id} ({d.row_count} rows)
+            </option>
+          ))}
+        </select>
       </div>
       <h4>Single instrument</h4>
       <div className="row">

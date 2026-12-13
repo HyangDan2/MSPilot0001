@@ -138,8 +138,12 @@ test.describe.serial("functional flows (1440x900)", () => {
     await page.goto("/#backtest");
     await settle(page);
     await page.getByTestId("backtest-new").click();
+    // The form pre-selects the newest stored snapshot (backtests read only fixed snapshots).
+    await expect(page.getByTestId("backtest-dataset")).not.toHaveValue("");
     await page.getByTestId("backtest-run-single").click();
-    await expect(page.getByText(/persisted/)).toBeVisible({ timeout: 90000 });
+    const outcome = page.getByRole("dialog").getByText(/persisted|failed|has no|error/i).first();
+    await expect(outcome).toBeVisible({ timeout: 90000 });
+    expect(await outcome.textContent()).toMatch(/persisted/);
     await page.keyboard.press("Escape");
     await settle(page);
     const runId = await page.getByTestId("backtest-run").inputValue();
@@ -234,8 +238,19 @@ for (const vp of VIEWPORTS) {
       await settle(page);
       timings[p] = Date.now() - t0;
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, `horizontal overflow on #${p} at ${vp.name}`).toBeLessThanOrEqual(1);
-      await expect(page.locator('.chart-frame[data-state="error"]'), `chart error on #${p}`).toHaveCount(0);
+      const wide =
+        overflow > 1
+          ? await page.evaluate(() => {
+              const w = document.documentElement.clientWidth;
+              return Array.from(document.querySelectorAll("body *"))
+                .filter((e) => e.getBoundingClientRect().right > w + 1)
+                .slice(0, 8)
+                .map((e) => `${e.tagName.toLowerCase()}.${(e.className || "").toString().slice(0, 40)}[${Math.round(e.getBoundingClientRect().right)}]`)
+                .join(" ");
+            })
+          : "";
+      expect.soft(overflow, `horizontal overflow on #${p} at ${vp.name}: ${wide}`).toBeLessThanOrEqual(1);
+      await expect.soft(page.locator('.chart-frame[data-state="error"]'), `chart error on #${p}`).toHaveCount(0);
       await page.screenshot({ path: `${dir}/${p}.png`, fullPage: true });
     }
     perf[`page_ready_ms_${vp.name}`] = timings;
@@ -244,4 +259,5 @@ for (const vp of VIEWPORTS) {
 
 test.afterAll(() => {
   fs.writeFileSync(`${RESULTS}/perf-${Date.now()}.json`, JSON.stringify(perf, null, 2));
+  console.log("PERF_RESULTS " + JSON.stringify(perf));
 });

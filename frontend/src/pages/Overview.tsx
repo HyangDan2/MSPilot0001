@@ -226,6 +226,7 @@ export function Overview() {
           empty={d && d.ranking_top.length === 0 ? "No evaluation yet — run Strategy → Evaluate." : null}
           actions={<button className="link" onClick={() => navigate("screener")}>Screener →</button>}
         >
+          <div className="table-wrap">
           <table>
             <thead>
               <tr><th>#</th><th>Code</th><th>Signal</th><th className="num">Score</th><th>Dataset</th></tr>
@@ -242,6 +243,7 @@ export function Overview() {
               ))}
             </tbody>
           </table>
+          </div>
         </ChartFrame>
         <ChartFrame title="Operations" unit="providers · recent jobs" kind={kind} loading={ov.loading && !d}>
           <div className="row" style={{ marginBottom: 6 }}>
@@ -252,6 +254,7 @@ export function Overview() {
               </span>
             ))}
           </div>
+          <div className="table-wrap">
           <table>
             <tbody>
               {(d?.jobs.recent ?? []).slice(0, 5).map((j) => (
@@ -264,6 +267,7 @@ export function Overview() {
               ))}
             </tbody>
           </table>
+          </div>
           {d && d.jobs.recent.length === 0 && <p className="muted">No jobs yet.</p>}
         </ChartFrame>
       </div>
