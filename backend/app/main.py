@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .api.routes import router
 from .api.sse import sse_stream
+from .api.viz import router as viz_router
 from .runtime.dispatcher import AsyncEventBridge
 from .services import AppServices
 
@@ -79,6 +80,7 @@ async def admin_auth_gate(request: Request, call_next):
 
 
 app.include_router(router)
+app.include_router(viz_router)
 
 
 @app.get("/api/v1/stream")
