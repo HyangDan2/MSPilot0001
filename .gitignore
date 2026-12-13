@@ -45,3 +45,7 @@ data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Playwright local output (CI uploads it as an artifact)
+frontend/tests/results/
+frontend/test-results/
