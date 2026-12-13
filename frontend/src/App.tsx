@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { getQueryScope, setQueryScope } from "./state/query";
+import { parseHash, useWorkspaceState, WorkspaceProvider } from "./state/workspace";
 import { api, type Settings } from "./api";
 import { AppContext } from "./context";
 import { errText } from "./format";
@@ -42,7 +44,7 @@ const TITLES: Record<Page, string> = {
 };
 
 function pageFromHash(): Page {
-  const h = window.location.hash.replace("#", "");
+  const h = parseHash(window.location.hash).page;
   return (PAGES as readonly string[]).includes(h) ? (h as Page) : "overview";
 }
 
@@ -63,10 +65,19 @@ export default function App() {
   authRef.current = auth;
 
   const navigate = useCallback((p: string) => {
-    window.location.hash = p;
-    setPage(pageFromHash());
+    if ((PAGES as readonly string[]).includes(p)) setPage(p as Page);
     setDrawer(false);
+    window.scrollTo(0, 0);
   }, []);
+  const workspace = useWorkspaceState(page, navigate);
+
+  // Cache identity: every query key is scoped to the active provider, so a
+  // provider switch can never show the previous provider's results.
+  const scope = settings ? `${settings.active_provider}` : "";
+  if (scope && getQueryScope() === "") setQueryScope(scope);
+  useLayoutEffect(() => {
+    if (scope) setQueryScope(scope);
+  }, [scope]);
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -203,6 +214,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={ctx}>
+      <WorkspaceProvider value={workspace}>
       <header className="toolbar">
         <button className="hamburger" aria-label="Menu" onClick={() => setDrawer(true)}>
           ☰
@@ -285,17 +297,19 @@ export default function App() {
 
       {lastEvent && <div className="sse-strip">SSE: {lastEvent}</div>}
 
-      {page === "overview" && <Overview />}
-      {page === "market" && <Market />}
-      {page === "screener" && <Screener />}
-      {page === "strategy" && <StrategyPage />}
-      {page === "research" && <Research />}
-      {page === "alpha" && <AlphaPage />}
-      {page === "backtest" && <BacktestPage />}
-      {page === "paper" && <PaperPage />}
-      {page === "data" && <DataManager />}
-      {page === "jobs" && <JobManager />}
-      {page === "settings" && <SettingsPage />}
+      {!settings && <div className="page muted">Loading settings…</div>}
+      {settings && page === "overview" && <Overview />}
+      {settings && page === "market" && <Market />}
+      {settings && page === "screener" && <Screener />}
+      {settings && page === "strategy" && <StrategyPage />}
+      {settings && page === "research" && <Research />}
+      {settings && page === "alpha" && <AlphaPage />}
+      {settings && page === "backtest" && <BacktestPage />}
+      {settings && page === "paper" && <PaperPage />}
+      {settings && page === "data" && <DataManager />}
+      {settings && page === "jobs" && <JobManager />}
+      {settings && page === "settings" && <SettingsPage />}
+      </WorkspaceProvider>
     </AppContext.Provider>
   );
 }

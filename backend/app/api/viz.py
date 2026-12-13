@@ -121,7 +121,9 @@ def indicator_series(
     limit: int = Query(300, ge=1, le=2000),
     fields: str | None = None,
 ):
-    """Per-bar Feature Engine indicators (``indicator_frame``).
+    """Per-bar Feature Engine indicators (``indicator_frame``) together
+    with the exact OHLCV bars they were computed from (point-in-time,
+    one provider), so price and indicator panels share one x-axis.
 
     The last row equals GET /instruments/{id}/indicators (same bars,
     same benchmark, same periods-per-year); warm-up values are null.
@@ -153,6 +155,13 @@ def indicator_series(
         "data_kind": _kind(provider_name),
         "bars_used": len(bars),
         "timestamps": timestamps,
+        "ohlcv": {
+            c: ([_num(v) for v in bars[c].tolist()] if len(bars) else [])
+            for c in ("open", "high", "low", "close", "volume")
+        },
+        "dataset_ids": sorted({str(d) for d in bars["dataset_id"]})
+        if len(bars) and "dataset_id" in bars
+        else [],
         "series": {f: [_num(v) for v in frame[f].tolist()] for f in wanted},
         "specs": {
             k: {"definition": v["definition"], "warmup": v["warmup"]}

@@ -159,6 +159,19 @@ export interface StrategyInfo {
   profitability_status?: string;
 }
 
+export interface IndicatorSeries {
+  instrument_id: string;
+  interval: string;
+  provider: string;
+  data_kind: DataKind;
+  bars_used: number;
+  timestamps: string[];
+  ohlcv: { open: (number | null)[]; high: (number | null)[]; low: (number | null)[]; close: (number | null)[]; volume: (number | null)[] };
+  dataset_ids: string[];
+  series: Record<string, (number | null)[]>;
+  specs: Record<string, { definition: string; warmup: number }>;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -167,7 +180,11 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+export function isAbort(e: unknown): boolean {
+  return e instanceof DOMException ? e.name === "AbortError" : (e as any)?.name === "AbortError";
+}
+
+async function req<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let r: Response;
   try {
     r = await fetch(path, {
@@ -175,8 +192,11 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
       headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: "same-origin",
+      signal,
     });
   } catch (e) {
+    // Aborted requests (superseded by a newer one) are not errors.
+    if (isAbort(e)) throw e;
     throw new ApiError(0, `network error: ${String(e)}`);
   }
   if (!r.ok) {
@@ -206,8 +226,9 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   return r.json() as Promise<T>;
 }
 
-const get = <T,>(path: string) => req<T>("GET", path);
-const post = <T,>(path: string, body: unknown = {}) => req<T>("POST", path, body);
+const get = <T,>(path: string, signal?: AbortSignal) => req<T>("GET", path, undefined, signal);
+const post = <T,>(path: string, body: unknown = {}, signal?: AbortSignal) =>
+  req<T>("POST", path, body, signal);
 const put = <T,>(path: string, body: unknown) => req<T>("PUT", path, body);
 const del = <T,>(path: string) => req<T>("DELETE", path);
 
@@ -245,29 +266,81 @@ export const api = {
       new_password: newPassword,
     }),
 
-  overview: () => get<Overview>("/api/v1/overview"),
-  marketSummary: (interval: string) =>
+  overview: (signal?: AbortSignal) => get<Overview>("/api/v1/overview", signal),
+  marketSummary: (interval: string, signal?: AbortSignal) =>
     get<{ provider: string; data_kind: DataKind; interval: string; rows: MarketSummaryRow[] }>(
       `/api/v1/market/summary?interval=${enc(interval)}`,
+      signal,
     ),
-  instruments: () => get<Instrument[]>("/api/v1/instruments"),
-  bars: (id: string, interval: string, limit = 500) =>
+  instruments: (signal?: AbortSignal) => get<Instrument[]>("/api/v1/instruments", signal),
+  bars: (id: string, interval: string, limit = 500, signal?: AbortSignal) =>
     get<{ instrument_id: string; interval: string; provider?: string; bars: Bar[] }>(
       `/api/v1/instruments/${enc(id)}/bars?interval=${enc(interval)}&limit=${limit}`,
+      signal,
     ),
-  indicators: (id: string, interval: string) =>
-    get<any>(`/api/v1/instruments/${enc(id)}/indicators?interval=${enc(interval)}`),
-  regime: (instrumentId = "005930", interval = "1d") =>
-    get<any>(`/api/v1/market/regime?instrument_id=${enc(instrumentId)}&interval=${enc(interval)}`),
-  correlation: (instrumentIds: string[], interval: string, limit: number) =>
+  indicators: (id: string, interval: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/instruments/${enc(id)}/indicators?interval=${enc(interval)}`, signal),
+  regime: (instrumentId = "005930", interval = "1d", signal?: AbortSignal) =>
+    get<any>(
+      `/api/v1/market/regime?instrument_id=${enc(instrumentId)}&interval=${enc(interval)}`,
+      signal,
+    ),
+  correlation: (instrumentIds: string[], interval: string, limit: number, signal?: AbortSignal) =>
     post<{ provider: string; data_kind: DataKind; interval: string; instrument_ids: string[]; matrix: (number | null)[][]; observations: number }>(
       "/api/v1/research/correlation",
       { instrument_ids: instrumentIds, interval, limit },
+      signal,
     ),
-  descriptive: (instrumentId: string, interval: string) =>
+  descriptive: (instrumentId: string, interval: string, signal?: AbortSignal) =>
     get<any>(
       `/api/v1/research/descriptive?instrument_id=${enc(instrumentId)}&interval=${enc(interval)}`,
+      signal,
     ),
+  indexBars: (code: string, interval = "1d", limit = 250, signal?: AbortSignal) =>
+    get<any>(`/api/v1/indices/${enc(code)}/bars?interval=${enc(interval)}&limit=${limit}`, signal),
+  investorFlow: (id: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/instruments/${enc(id)}/investor-flow`, signal),
+  disclosures: (id: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/disclosures?instrument_id=${enc(id)}`, signal),
+  corporateActions: (id: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/corporate-actions?instrument_id=${enc(id)}`, signal),
+
+  // RC.2 read-only visualization views (backend/app/api/viz.py).
+  indexSeries: (code: string, interval = "1d", limit = 250, signal?: AbortSignal) =>
+    get<any>(`/api/v1/indices/${enc(code)}/series?interval=${enc(interval)}&limit=${limit}`, signal),
+  indicatorSeries: (id: string, interval: string, limit = 300, signal?: AbortSignal) =>
+    get<IndicatorSeries>(
+      `/api/v1/instruments/${enc(id)}/indicators/series?interval=${enc(interval)}&limit=${limit}`,
+      signal,
+    ),
+  regimeSeries: (id: string, interval: string, limit = 400, signal?: AbortSignal) =>
+    get<any>(
+      `/api/v1/market/regime/series?instrument_id=${enc(id)}&interval=${enc(interval)}&limit=${limit}`,
+      signal,
+    ),
+  breadth: (interval: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/market/breadth?interval=${enc(interval)}`, signal),
+  researchReturns: (id: string, interval: string, limit = 500, signal?: AbortSignal) =>
+    get<any>(
+      `/api/v1/research/returns?instrument_id=${enc(id)}&interval=${enc(interval)}&limit=${limit}`,
+      signal,
+    ),
+  riskReturn: (interval: string, limit = 250, signal?: AbortSignal) =>
+    get<any>(`/api/v1/research/risk-return?interval=${enc(interval)}&limit=${limit}`, signal),
+  regression: (instrumentId: string, benchmarkId: string, interval: string, limit = 250, signal?: AbortSignal) =>
+    post<any>(
+      "/api/v1/research/regression",
+      { instrument_id: instrumentId, benchmark_id: benchmarkId, interval, limit },
+      signal,
+    ),
+  backtestAnalytics: (runId: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/backtests/${enc(runId)}/analytics`, signal),
+  backtestBenchmark: (runId: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/backtests/${enc(runId)}/benchmark`, signal),
+  paperAnalytics: (id: string, signal?: AbortSignal) =>
+    get<any>(`/api/v1/paper/accounts/${enc(id)}/analytics`, signal),
+  dailyCounts: (interval: string, days = 60, signal?: AbortSignal) =>
+    get<any>(`/api/v1/data/daily-counts?interval=${enc(interval)}&days=${days}`, signal),
 
   strategies: () => get<StrategyInfo[]>("/api/v1/strategies"),
   ranking: (strategyId: string) =>

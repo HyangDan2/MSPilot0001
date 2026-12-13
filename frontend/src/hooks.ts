@@ -9,7 +9,13 @@ export interface LoadState<T> {
   setData: (v: T | null) => void;
 }
 
-/** Load async data with explicit loading / error state; reload() refetches. */
+/**
+ * Load async data with explicit loading / error state; reload() refetches.
+ * RC.2 (UI07): latest request wins — a response that arrives after a newer
+ * request started is discarded; when deps change, the previous data is
+ * cleared so a slow old response can never be shown for the new input.
+ * Prefer state/query.ts useQuery for read views (abort + cache identity).
+ */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []): LoadState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -17,6 +23,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []): LoadStat
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const alive = useRef(true);
+  const seq = useRef(0);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -25,21 +32,25 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []): LoadStat
   }, []);
 
   const reload = useCallback(async () => {
+    const my = ++seq.current;
     setLoading(true);
     try {
       const v = await fnRef.current();
-      if (!alive.current) return;
+      if (!alive.current || seq.current !== my) return;
       setData(v);
       setError("");
     } catch (e) {
-      if (!alive.current) return;
+      if (!alive.current || seq.current !== my) return;
       setError(errText(e));
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && seq.current === my) setLoading(false);
     }
   }, []);
 
+  const first = useRef(true);
   useEffect(() => {
+    if (!first.current) setData(null);
+    first.current = false;
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
