@@ -4,6 +4,9 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Loopback only: never expose the dev/preview server on the network.
+    // Do not run with --host (CVE-2026-140097, issue #1).
+    host: "127.0.0.1",
     port: 5173,
     proxy: {
       "/api": "http://127.0.0.1:8000",
